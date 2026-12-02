@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function LivePage({ params }: PageProps<"/padel/live/[code]">) {
+export default async function LivePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   return <LiveBoard code={code.toUpperCase()} />;
 }

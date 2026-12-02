@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const POLL_MS = 5000;
 const PING_MS = 20000;
 
-export async function GET(req: Request, ctx: RouteContext<"/api/padel/live/[code]/stream">) {
+export async function GET(req: Request, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   const encoder = new TextEncoder();
   const bus = clubEvents();
