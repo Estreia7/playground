@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Loading, Page, Place, TopBar } from "../../ui/parts";
-import { IconShare, IconTrophy } from "../../ui/art";
+import { IconLive, IconShare, IconTrophy } from "../../ui/art";
 import { SharePanel } from "../../share/SharePanel";
+import { LiveSheet } from "../../live/LiveSheet";
 import { average, diff, groupTable, isScored, progress, roundComplete, standings } from "../../core/standings.ts";
 import { nextKnockout } from "../../core/groups.ts";
 import { isPairFormat, type Match, type Round, type Tournament } from "../../core/types.ts";
@@ -56,6 +57,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sharing, setSharing] = useState(false);
+  const [showLive, setShowLive] = useState(false);
   const shareButton = useRef<HTMLButtonElement>(null);
   const pills = useRef<HTMLDivElement>(null);
 
@@ -109,6 +111,19 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
         title={x.name}
         back="/padel"
         right={
+          <>
+          <button
+            type="button"
+            onClick={() => setShowLive(true)}
+            aria-label={t("live.title")}
+            className={`relative flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-bold ${
+              x.live?.on ? "border-lime-300/50 text-lime-300" : "border-zinc-800 text-zinc-300"
+            } active:bg-zinc-900`}
+          >
+            <IconLive size={18} />
+            <span className="hidden min-[400px]:inline">{t("live.button")}</span>
+            {x.live?.on && <span className="pd-live-dot absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-lime-300" aria-hidden />}
+          </button>
           <button
             ref={shareButton}
             type="button"
@@ -118,8 +133,10 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
             <IconShare size={18} />
             {t("share.button")}
           </button>
+          </>
         }
       />
+      {showLive && <LiveSheet tournament={x} onClose={() => setShowLive(false)} />}
       {sharing && (
         <SharePanel
           tournament={x}

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { PadelProvider } from "./ui/PadelProvider";
 import "./padel.css";
 
@@ -15,6 +16,18 @@ import "./padel.css";
 
 const TITLE = "Bora Padel 🎾";
 const DESCRIPTION = "Sorteia as duplas, marca os resultados e descobre quem manda no ranking.";
+
+/* The live screen's scoreboard face: squared, sporty figures that read from
+   across a court. Only the live screen uses it. */
+const liveFont = localFont({
+  src: [
+    { path: "../../fonts/chakra-petch-500.woff2", weight: "500" },
+    { path: "../../fonts/chakra-petch-600.woff2", weight: "600" },
+    { path: "../../fonts/chakra-petch-700.woff2", weight: "700" },
+  ],
+  variable: "--font-live",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://playground.bruno-dev.xyz"),
@@ -63,7 +76,7 @@ export const viewport: Viewport = {
 
 export default function PadelLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pd min-h-dvh bg-zinc-950 text-zinc-100 [-webkit-tap-highlight-color:transparent]">
+    <div className={`pd ${liveFont.variable} min-h-dvh bg-zinc-950 text-zinc-100 [-webkit-tap-highlight-color:transparent]`}>
       <PadelProvider>{children}</PadelProvider>
     </div>
   );

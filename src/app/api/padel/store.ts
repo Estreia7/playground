@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
+import { EventEmitter } from "events";
 import { EMPTY_CLUB, type Club } from "../../padel/core/types.ts";
 import { apply, type Action, type Result } from "../../padel/core/actions.ts";
 
@@ -23,6 +24,22 @@ function queue(): { tail: Promise<unknown> } {
   const holder = globalThis as unknown as Record<symbol, { tail: Promise<unknown> } | undefined>;
   if (!holder[QUEUE_KEY]) holder[QUEUE_KEY] = { tail: Promise.resolve() };
   return holder[QUEUE_KEY];
+}
+
+/* Live screens listen here: every saved change is announced, so an open screen
+   shows a score the moment it is saved instead of at its next poll. One
+   process serves the app (pm2 fork mode); the stream also re-reads the file
+   every few seconds in case that ever changes. */
+const BUS_KEY = Symbol.for("playground.padel.bus");
+
+export function clubEvents(): EventEmitter {
+  const holder = globalThis as unknown as Record<symbol, EventEmitter | undefined>;
+  if (!holder[BUS_KEY]) {
+    const bus = new EventEmitter();
+    bus.setMaxListeners(0); // one per open screen
+    holder[BUS_KEY] = bus;
+  }
+  return holder[BUS_KEY];
 }
 
 export async function readClub(): Promise<Club> {
@@ -56,7 +73,10 @@ export function applyAction(action: Action): Promise<Result> {
       newId: () => crypto.randomBytes(6).toString("base64url"),
       now: () => new Date().toISOString(),
     });
-    if (result.ok) await writeClub(result.club);
+    if (result.ok) {
+      await writeClub(result.club);
+      clubEvents().emit("change");
+    }
     return result;
   });
   q.tail = run.catch(() => undefined);

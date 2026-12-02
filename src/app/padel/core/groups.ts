@@ -76,7 +76,7 @@ export const groupLetter = (g: number) => String.fromCharCode(65 + g);
 /** Who meets whom in the first knockout round, by seed. Seeds are every group
     winner (A, B, …), then every runner-up, and so on. The order keeps two pairs
     from the same group apart until the final. */
-const BRACKET: Record<number, [number, number][]> = {
+export const BRACKET: Record<number, [number, number][]> = {
   2: [[1, 2]],
   4: [
     [1, 4],

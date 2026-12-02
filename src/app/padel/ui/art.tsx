@@ -227,6 +227,26 @@ export function IconPencil(p: IconProps) {
   );
 }
 
+/** Broadcasting: a dot with waves going out both ways — the live screen. */
+export function IconLive(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="12" cy="12" r="2" fill="currentColor" />
+      <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" />
+      <path d="M5.3 18.7a9.5 9.5 0 0 1 0-13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4" />
+    </Icon>
+  );
+}
+
+/** Four corners pushed out: fill the screen. */
+export function IconExpand(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </Icon>
+  );
+}
+
 /* ── The logo ──────────────────────────────────────────────── */
 
 /** The logo on its pale tile. The mark is dark navy on transparency, so on this

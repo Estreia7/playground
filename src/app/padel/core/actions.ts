@@ -39,6 +39,8 @@ export type Action =
   | { type: "finish"; tournamentId: string }
   | { type: "reopen"; tournamentId: string }
   | { type: "deleteTournament"; tournamentId: string }
+  /** Switches the tournament's public live screen on or off. */
+  | { type: "setLive"; tournamentId: string; on: boolean }
   | { type: "renamePlayer"; playerId: string; name: string }
   /** Two entries that are the same person (a typo made a second one): every
       match of `fromId` becomes `intoId`'s, and `fromId` is removed. */
@@ -109,6 +111,12 @@ export function apply(club: Club, action: Action, env: Env): Result {
           : { ...t, status: "active", finishedAt: undefined };
       return { ok: true, club: replace(club, next) };
     }
+    case "setLive": {
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t || typeof action.on !== "boolean") return fail(t ? "badRequest" : "notFound");
+      const code = t.live?.code ?? newLiveCode(club, env.rng);
+      return { ok: true, club: replace(club, { ...t, live: { code, on: action.on } }) };
+    }
     case "deleteTournament": {
       if (!club.tournaments.some((x) => x.id === action.tournamentId)) return fail("notFound");
       return { ok: true, club: { ...club, tournaments: club.tournaments.filter((x) => x.id !== action.tournamentId) } };
@@ -127,6 +135,24 @@ export function apply(club: Club, action: Action, env: Env): Result {
       return mergePlayers(club, action.fromId, action.intoId);
     default:
       return fail("badRequest");
+  }
+}
+
+/* Live screen codes go in a short link read off a phone or typed from a TV, so
+   they leave out the characters people confuse: 0/O, 1/I/L. Five of the
+   remaining 30 make 24 million codes — far more than a club will ever use, and
+   too many to find one by guessing. */
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const LIVE_CODE_LENGTH = 5;
+
+export const normalizeLiveCode = (s: string) => s.trim().toUpperCase();
+
+function newLiveCode(club: Club, rng: Rng): string {
+  const taken = new Set(club.tournaments.map((t) => t.live?.code));
+  for (;;) {
+    let code = "";
+    for (let i = 0; i < LIVE_CODE_LENGTH; i++) code += CODE_ALPHABET[Math.floor(rng() * CODE_ALPHABET.length)];
+    if (!taken.has(code)) return code;
   }
 }
 

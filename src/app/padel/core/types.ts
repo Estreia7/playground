@@ -63,6 +63,11 @@ export interface Tournament {
   plannedRounds: number;
   rounds: Round[];
   status: "active" | "finished";
+  /** The public live screen: a short code for its link, and whether it is
+      showing. The code is made the first time the screen is switched on and
+      kept after that, so a link or QR code already handed out keeps working
+      when the screen is switched off and on again. */
+  live?: { code: string; on: boolean };
   createdAt: string;
   finishedAt?: string;
 }

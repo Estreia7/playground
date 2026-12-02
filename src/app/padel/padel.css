@@ -517,3 +517,165 @@
     animation: pd-sheet 300ms var(--pd-ease);
   }
 }
+
+/* ── Live screen ───────────────────────────────────────────────
+   A scoreboard for a TV at the court and for phones in the stands.
+
+   On a big screen everything has to fit without scrolling, whatever the TV's
+   resolution, so the board sizes its type from the viewport and every size
+   inside it is in em: the whole board scales as one. On a phone it is an
+   ordinary page that scrolls. */
+
+.lv {
+  --lv-line: rgba(203, 237, 9, 0.38);
+  --lv-rule: rgba(159, 176, 191, 0.14);
+  --lv-muted: #9fb0bf;
+  --lv-page-ms: 20000ms;
+  background:
+    radial-gradient(120% 80% at 50% -10%, #17344b 0%, transparent 60%),
+    radial-gradient(70% 60% at 50% 115%, rgba(203, 237, 9, 0.07) 0%, transparent 70%),
+    var(--pd-navy);
+  font-size: 15px;
+}
+
+.lv ::selection {
+  background: var(--pd-ball);
+  color: var(--pd-navy);
+}
+
+@media (min-width: 1024px) and (min-height: 560px) {
+  .lv--fit {
+    /* 1080p ≈ 16.5px, a 1440×900 laptop ≈ 13.8px, 4K ≈ 33px. */
+    font-size: min(1.53vh, 0.93vw);
+  }
+}
+
+.lv-num {
+  font-family: var(--font-live), var(--font-geist-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The faint court lines behind everything: a padel court seen from above. */
+.lv-court {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background:
+    linear-gradient(var(--pd-ball), var(--pd-ball)) center / 2px 100% no-repeat,
+    linear-gradient(90deg, transparent 0 22%, var(--pd-ball) 22% calc(22% + 2px), transparent 0 calc(78% - 2px), var(--pd-ball) calc(78% - 2px) 78%, transparent 0) center / 100% 100% no-repeat,
+    linear-gradient(var(--pd-ball), var(--pd-ball)) center / 56% 2px no-repeat;
+  mask-image: radial-gradient(80% 70% at 50% 50%, #000 30%, transparent 85%);
+}
+
+/* The bracket's joints: an elbow from two matches to the next one. */
+.lv-joint {
+  position: relative;
+  flex: 1 1 0;
+}
+.lv-joint__elbow {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  width: 50%;
+  border-block: 2px solid var(--lv-line);
+}
+.lv-joint__elbow--l {
+  left: 0;
+  border-right: 2px solid var(--lv-line);
+  border-radius: 0 0.5em 0.5em 0;
+}
+.lv-joint__elbow--r {
+  right: 0;
+  border-left: 2px solid var(--lv-line);
+  border-radius: 0.5em 0 0 0.5em;
+}
+.lv-joint__out {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--lv-line);
+}
+
+.pd-live-dot {
+  box-shadow: 0 0 0 0 rgba(203, 237, 9, 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pd-live-dot {
+    animation: pd-live-pulse 1.8s var(--pd-ease) infinite;
+  }
+  @keyframes pd-live-pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(203, 237, 9, 0.55);
+    }
+    100% {
+      box-shadow: 0 0 0 0.7em rgba(203, 237, 9, 0);
+    }
+  }
+
+  /* A score that just came in: the card lights up and settles. */
+  .lv-fresh {
+    animation: lv-fresh 2.4s var(--pd-ease) both;
+  }
+  @keyframes lv-fresh {
+    0% {
+      background-color: rgba(203, 237, 9, 0.32);
+      transform: scale(1.025);
+    }
+    100% {
+      background-color: rgba(203, 237, 9, 0.06);
+      transform: scale(1);
+    }
+  }
+
+  .lv-toast {
+    animation: lv-toast 520ms var(--pd-ease) both;
+  }
+  @keyframes lv-toast {
+    from {
+      transform: translateY(-120%);
+      filter: blur(6px);
+    }
+    to {
+      transform: none;
+      filter: none;
+    }
+  }
+
+  .lv-page {
+    animation: lv-page 700ms var(--pd-ease) both;
+  }
+  @keyframes lv-page {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(0.6em);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  .lv-timer {
+    animation: lv-timer var(--lv-page-ms) linear both;
+  }
+  @keyframes lv-timer {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+}
+
+/* Without motion the fresh card still stands out, just without moving. */
+@media (prefers-reduced-motion: reduce) {
+  .lv-fresh {
+    background-color: rgba(203, 237, 9, 0.1);
+  }
+}

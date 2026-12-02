@@ -16,6 +16,9 @@ const POINT_PRESETS = [16, 21, 24, 32];
 const FORMATS: Format[] = ["americano", "mexicano", "teams", "groups"];
 
 const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
+/** Lower case, accents and extra spaces gone: what a search compares. */
+const fold = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function NewTournament() {
   const { club, t, act } = usePadel();
@@ -59,6 +62,19 @@ export function NewTournament() {
       .slice()
       .sort((a, b) => (recent.get(a.id) ?? 1e9) - (recent.get(b.id) ?? 1e9) || a.name.localeCompare(b.name));
   }, [club]);
+
+  /* Typing a name narrows "already played" to the people it could be, so the
+     right chip is a tap away in a long club. Only the text after the last
+     comma counts, since a pasted list is still being typed. Accents and case
+     are ignored ("goncalo" finds "Gonçalo"), and names that start with what
+     was typed come first. */
+  const query = fold(draft.split(/[,;\n]/).pop() ?? "");
+  const shown = useMemo(() => {
+    if (!query) return known;
+    const hits = known.filter((p) => fold(p.name).includes(query));
+    const starts = (nm: string) => fold(nm).split(" ").some((w) => w.startsWith(query));
+    return hits.sort((a, b) => Number(starts(b.name)) - Number(starts(a.name)));
+  }, [known, query]);
 
   function add(raw: string) {
     const names = raw
@@ -225,7 +241,10 @@ export function NewTournament() {
           {known.length > 0 && (
             <div className="mt-3">
               <div className="mb-2 flex min-h-10 items-center justify-between gap-2">
-                <p className="text-sm text-zinc-500">{t("new.known")}</p>
+                <p className="text-sm text-zinc-500">
+                  {t("new.known")}
+                  {query && <span className="text-zinc-400"> · {t("new.knownFiltered", { n: shown.length, total: known.length })}</span>}
+                </p>
                 <button
                   type="button"
                   onClick={() => setEditingNames((v) => !v)}
@@ -246,7 +265,7 @@ export function NewTournament() {
               </div>
               {editingNames && <p className="mb-2 text-sm leading-snug text-lime-300/80">{t("new.editHint")}</p>}
               <div className="flex flex-wrap gap-2">
-                {known.map((p) => {
+                {shown.map((p) => {
                   const on = players.some((x) => same(x, p.name));
                   if (editingNames) {
                     return (
@@ -266,7 +285,11 @@ export function NewTournament() {
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => toggle(p.name)}
+                      onClick={() => {
+                        toggle(p.name);
+                        // Found and picked: clear the search for the next name.
+                        if (query) setDraft("");
+                      }}
                       aria-pressed={on}
                       className={`min-h-11 rounded-full border px-4 text-base ${
                         on ? "border-lime-300 bg-lime-300 font-semibold text-zinc-950" : "border-zinc-700 text-zinc-300"
@@ -277,6 +300,9 @@ export function NewTournament() {
                   );
                 })}
               </div>
+              {query && shown.length === 0 && (
+                <p className="text-sm text-zinc-500">{t("new.noMatch", { q: draft.split(/[,;\n]/).pop()?.trim() ?? "" })}</p>
+              )}
             </div>
           )}
           {renaming && <RenameSheet playerId={renaming} onClose={() => setRenaming(null)} onRenamed={renamed} />}
