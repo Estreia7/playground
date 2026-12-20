@@ -124,14 +124,14 @@ export function RacketsView() {
 
   const chip = (on: boolean) =>
     `min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-semibold ${
-      on ? "border-lime-300 bg-lime-300 text-zinc-950" : "border-zinc-800 text-zinc-300 active:bg-zinc-900"
+      on ? "border-pd-accent bg-pd-ink text-pd-on-ink" : "border-pd-line text-pd-ink2 active:bg-pd-sunken"
     }`;
 
   return (
     <>
-      <TopBar title={t("rk.title")} icon={<IconTag size={22} className="text-lime-300" />} right={<LangToggle />} />
+      <TopBar title={t("rk.title")} icon={<IconTag size={22} className="text-pd-accent" />} right={<LangToggle />} />
       <Page>
-        <p className="mb-4 text-sm leading-snug text-zinc-400">{t("rk.intro")}</p>
+        <p className="mb-4 text-sm leading-snug text-pd-muted">{t("rk.intro")}</p>
 
         <div role="radiogroup" aria-label={t("rk.season")} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
           {seasons.map((y) => (
@@ -142,7 +142,7 @@ export function RacketsView() {
               aria-checked={season === y}
               onClick={() => setSeason(y)}
               className={`min-h-11 shrink-0 rounded-xl px-4 text-lg font-bold tabular-nums ${
-                season === y ? "bg-lime-300 text-zinc-950" : "bg-zinc-900 text-zinc-400 active:bg-zinc-800"
+                season === y ? "bg-pd-ink text-pd-on-ink" : "bg-pd-card text-pd-muted active:bg-pd-line"
               }`}
             >
               {y}
@@ -153,16 +153,16 @@ export function RacketsView() {
         <button
           type="button"
           onClick={() => setFinding(true)}
-          className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-lime-300/30 bg-lime-300/[0.07] p-4 text-left active:bg-lime-300/10"
+          className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-pd-accent/30 bg-pd-accent/[0.07] p-4 text-left active:bg-pd-accent/10"
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lime-300 text-zinc-950">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pd-ink text-pd-on-ink">
             <IconRacket size={24} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-bold text-lime-300">{t("rk.finder")}</span>
-            <span className="block text-sm leading-snug text-zinc-400">{t("rk.finderHint")}</span>
+            <span className="block text-base font-bold text-pd-accent">{t("rk.finder")}</span>
+            <span className="block text-sm leading-snug text-pd-muted">{t("rk.finderHint")}</span>
           </span>
-          <span className="text-2xl text-lime-300/70" aria-hidden>
+          <span className="text-2xl text-pd-accent" aria-hidden>
             ›
           </span>
         </button>
@@ -188,7 +188,7 @@ export function RacketsView() {
               </button>
             ))}
           </FilterRow>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1" role="radiogroup" aria-label={t("rk.sort")}>
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-pd-sunken p-1" role="radiogroup" aria-label={t("rk.sort")}>
             {SORTS.map((s) => (
               <button
                 key={s}
@@ -196,7 +196,7 @@ export function RacketsView() {
                 role="radio"
                 aria-checked={sort === s}
                 onClick={() => setSort(s)}
-                className={`min-h-10 rounded-lg text-sm font-semibold ${sort === s ? "bg-zinc-700 text-white" : "text-zinc-400"}`}
+                className={`min-h-10 rounded-lg text-sm font-semibold ${sort === s ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
               >
                 {t(`rk.sort.${s}`)}
               </button>
@@ -207,8 +207,8 @@ export function RacketsView() {
         {!current ? (
           failed === season ? (
             <div className="py-12 text-center">
-              <p className="text-zinc-400">{t("rk.error")}</p>
-              <button type="button" onClick={() => setAttempt((n) => n + 1)} className="mt-4 min-h-12 rounded-xl bg-zinc-800 px-5 font-semibold">
+              <p className="text-pd-muted">{t("rk.error")}</p>
+              <button type="button" onClick={() => setAttempt((n) => n + 1)} className="mt-4 min-h-12 rounded-xl bg-pd-sunken px-5 font-semibold">
                 {t("retry")}
               </button>
             </div>
@@ -217,19 +217,19 @@ export function RacketsView() {
           )
         ) : (
           <>
-            <p className="mb-2 text-sm text-zinc-500" aria-live="polite">
+            <p className="mb-2 text-sm text-pd-muted" aria-live="polite">
               {list.length === 1 ? t("rk.countOne") : t("rk.count", { n: list.length })}
-              {current.incomplete && <span className="text-lime-300/80"> · {t("rk.fillingPrices")}</span>}
+              {current.incomplete && <span className="text-pd-accent"> · {t("rk.fillingPrices")}</span>}
             </p>
             {/* Read through MCP, only the best of the year have a price yet; a
                 price filter would otherwise quietly hide the rest. */}
             {current.source === "mcp" && (maxPrice !== null || sort !== "rating") && (
-              <p className="mb-3 rounded-xl bg-zinc-900/70 px-3 py-2 text-xs leading-snug text-zinc-400">
+              <p className="mb-3 rounded-xl bg-pd-card px-3 py-2 text-xs leading-snug text-pd-muted">
                 {t("rk.mcpPriced", { n: current.rackets.filter((r) => r.price !== null).length })}
               </p>
             )}
             {list.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-8 text-center text-zinc-500">{t("rk.none")}</p>
+              <p className="rounded-2xl border border-dashed border-pd-line px-4 py-8 text-center text-pd-muted">{t("rk.none")}</p>
             ) : (
               <ol className="space-y-2">
                 {list.slice(0, shown).map((r, i) => (
@@ -251,7 +251,7 @@ export function RacketsView() {
               <button
                 type="button"
                 onClick={() => setShown((n) => n + PAGE)}
-                className="mt-3 min-h-12 w-full rounded-xl border border-zinc-800 font-semibold text-zinc-300 active:bg-zinc-900"
+                className="mt-3 min-h-12 w-full rounded-xl border border-pd-line font-semibold text-pd-ink2 active:bg-pd-sunken"
               >
                 {t("rk.more", { n: Math.min(PAGE, list.length - shown) })}
               </button>
@@ -265,16 +265,16 @@ export function RacketsView() {
 
       {picked.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 px-4 pb-2">
-          <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900/95 p-2 shadow-2xl backdrop-blur">
-            <p className="min-w-0 flex-1 truncate px-2 text-sm text-zinc-300">{picked.map((p) => p.name).join(" · ")}</p>
-            <button type="button" onClick={() => setPicked([])} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-zinc-400">
+          <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl border border-pd-line-strong bg-pd-card/95 p-2 shadow-2xl backdrop-blur">
+            <p className="min-w-0 flex-1 truncate px-2 text-sm text-pd-ink2">{picked.map((p) => p.name).join(" · ")}</p>
+            <button type="button" onClick={() => setPicked([])} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-pd-muted">
               {t("rk.compareClear")}
             </button>
             <button
               type="button"
               disabled={picked.length < 2}
               onClick={() => setComparing(true)}
-              className="min-h-11 rounded-xl bg-lime-300 px-4 text-sm font-bold text-zinc-950 disabled:bg-zinc-800 disabled:text-zinc-500"
+              className="min-h-11 rounded-xl bg-pd-ink px-4 text-sm font-bold text-pd-on-ink disabled:bg-pd-sunken disabled:text-pd-muted"
             >
               {t("rk.compareN", { n: picked.length })}
             </button>
@@ -301,17 +301,17 @@ function Loading({ season }: { season: number }) {
   const { t } = usePadel();
   return (
     <div aria-busy="true">
-      <p className="mb-1 text-sm font-semibold text-zinc-300" role="status">
+      <p className="mb-1 text-sm font-semibold text-pd-ink2" role="status">
         {t("rk.loading", { y: season })}
       </p>
-      <p className="mb-3 text-sm text-zinc-500">{t("rk.loadingSlow")}</p>
+      <p className="mb-3 text-sm text-pd-muted">{t("rk.loadingSlow")}</p>
       <div className="space-y-2">
         {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="flex h-[88px] animate-pulse items-center gap-3 rounded-2xl border border-zinc-900 bg-zinc-900/50 p-3">
-            <div className="h-16 w-16 rounded-xl bg-zinc-800/80" />
+          <div key={i} className="flex h-[88px] animate-pulse items-center gap-3 rounded-2xl border border-pd-line bg-pd-card p-3">
+            <div className="h-16 w-16 rounded-xl bg-pd-sunken" />
             <div className="flex-1 space-y-2">
-              <div className="h-4 w-2/3 rounded bg-zinc-800/80" />
-              <div className="h-3 w-1/3 rounded bg-zinc-800/60" />
+              <div className="h-4 w-2/3 rounded bg-pd-sunken" />
+              <div className="h-3 w-1/3 rounded bg-pd-sunken" />
             </div>
           </div>
         ))}
@@ -325,7 +325,7 @@ function Footnote({ data }: { data: SeasonResponse }) {
   const hours = Math.max(0, Math.round((Date.now() - Date.parse(data.fetchedAt)) / 3600_000));
   const when = hours < 1 ? t("rk.now") : hours < 48 ? t("rk.hoursAgo", { n: hours }) : t("rk.daysAgo", { n: Math.round(hours / 24) });
   return (
-    <div className="mt-6 space-y-1 text-xs leading-relaxed text-zinc-500">
+    <div className="mt-6 space-y-1 text-xs leading-relaxed text-pd-muted">
       <p>{t("rk.pvpNote")}</p>
       <p>
         {t("rk.updated", { when })}
@@ -363,14 +363,14 @@ function RacketImage({ racket, size }: { racket: RacketWithHistory; size: number
 function PriceLine({ racket: r }: { racket: RacketWithHistory }) {
   const { t } = usePadel();
   const f = useFormat();
-  if (r.price === null) return <span className="text-sm text-zinc-500">{t("rk.noPrice")}</span>;
+  if (r.price === null) return <span className="text-sm text-pd-muted">{t("rk.noPrice")}</span>;
   // The most recent price that differs from today's.
   const before = [...r.history].reverse().find((h) => h.price !== r.price);
   return (
     <span className="flex flex-wrap items-baseline gap-x-2">
-      <span className="text-base font-bold tabular-nums text-zinc-100">{f.euro(r.price)}</span>
+      <span className="text-base font-bold tabular-nums text-pd-ink">{f.euro(r.price)}</span>
       {before && (
-        <span className={`text-xs tabular-nums ${before.price > r.price ? "text-lime-300" : "text-amber-300"}`}>
+        <span className={`text-xs tabular-nums ${before.price > r.price ? "text-pd-accent" : "text-pd-warn"}`}>
           {t("rk.was", { price: f.euro(before.price), month: f.month(before.month) })}
         </span>
       )}
@@ -411,19 +411,19 @@ function RacketCard({
   const detailsId = "rk-" + r.slug;
 
   return (
-    <div className={`overflow-hidden rounded-2xl border ${picked ? "border-lime-300/60" : "border-zinc-800"} bg-zinc-900/50`}>
+    <div className={`overflow-hidden rounded-2xl border ${picked ? "border-pd-accent/60" : "border-pd-line"} bg-pd-card`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={detailsId}
-        className="flex w-full items-center gap-3 p-3 text-left active:bg-zinc-900"
+        className="flex w-full items-center gap-3 p-3 text-left active:bg-pd-sunken"
       >
-        {rank !== undefined && <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-zinc-500">{rank}</span>}
+        {rank !== undefined && <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-pd-muted">{rank}</span>}
         <RacketImage racket={r} size={64} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-bold leading-tight">{r.name}</span>
-          <span className="mb-1 block truncate text-sm text-zinc-400">
+          <span className="mb-1 block truncate text-sm text-pd-muted">
             {r.brand}
             {r.shape && " · " + t(`rk.shape.${r.shape}`)}
             {showSeason && " · " + r.season}
@@ -431,23 +431,23 @@ function RacketCard({
           <PriceLine racket={r} />
         </span>
         <span className="flex w-12 shrink-0 flex-col items-center">
-          <span className="text-2xl font-bold tabular-nums leading-none text-lime-300">{r.rating.toFixed(1)}</span>
-          <span className="mt-0.5 text-[11px] font-semibold text-zinc-500">/10</span>
+          <span className="text-2xl font-bold tabular-nums leading-none text-pd-accent">{r.rating.toFixed(1)}</span>
+          <span className="mt-0.5 text-[11px] font-semibold text-pd-muted">/10</span>
         </span>
       </button>
 
       {open && (
-        <div id={detailsId} className="border-t border-zinc-800 px-4 pb-4 pt-3">
+        <div id={detailsId} className="border-t border-pd-line px-4 pb-4 pt-3">
           {r.ratings && (
             <>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">{t("rk.axes")}</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">{t("rk.axes")}</p>
               <dl className="mb-4 space-y-1.5">
                 {AXES.map((k) => (
                   <div key={k} className="flex items-center gap-3 text-sm">
-                    <dt className="w-28 shrink-0 text-zinc-400">{t(`rk.${k}`)}</dt>
+                    <dt className="w-28 shrink-0 text-pd-muted">{t(`rk.${k}`)}</dt>
                     <dd className="flex flex-1 items-center gap-2">
-                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                        <span className="block h-full rounded-full bg-lime-300" style={{ width: `${(r.ratings as Ratings)[k] * 10}%` }} />
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-pd-sunken">
+                        <span className="block h-full rounded-full bg-pd-accent" style={{ width: `${(r.ratings as Ratings)[k] * 10}%` }} />
                       </span>
                       <span className="w-7 text-right font-semibold tabular-nums">{(r.ratings as Ratings)[k]}</span>
                     </dd>
@@ -461,18 +461,18 @@ function RacketCard({
               .filter(([, v]) => v)
               .map(([k, v]) => (
                 <div key={k} className="min-w-0">
-                  <dt className="text-zinc-500">{k}</dt>
+                  <dt className="text-pd-muted">{k}</dt>
                   <dd className="truncate font-semibold">{v}</dd>
                 </div>
               ))}
           </dl>
           {r.players.length > 0 && (
             <p className="mb-3 text-sm">
-              <span className="text-zinc-500">{t("rk.players")}: </span>
+              <span className="text-pd-muted">{t("rk.players")}: </span>
               <span className="font-semibold">{r.players.join(", ")}</span>
             </p>
           )}
-          {r.history.length > 0 && <p className="mb-3 text-xs text-zinc-500">{t("rk.tracked", { month: f.month(r.history[0].month) })}</p>}
+          {r.history.length > 0 && <p className="mb-3 text-xs text-pd-muted">{t("rk.tracked", { month: f.month(r.history[0].month) })}</p>}
           <div className="flex gap-2">
             {onPick && (
               <button
@@ -481,7 +481,7 @@ function RacketCard({
                 disabled={!picked && !canPick}
                 aria-pressed={picked}
                 className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-40 ${
-                  picked ? "bg-lime-300 text-zinc-950" : "bg-zinc-800 text-zinc-200"
+                  picked ? "bg-pd-ink text-pd-on-ink" : "bg-pd-sunken text-pd-ink"
                 }`}
               >
                 {picked ? <IconCheck size={16} /> : <IconPlus size={16} />}
@@ -492,13 +492,13 @@ function RacketCard({
               href={r.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 text-sm font-semibold text-zinc-200"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-pd-line-strong text-sm font-semibold text-pd-ink"
             >
               {t("rk.open")}
               <IconExternal size={16} />
             </a>
           </div>
-          {onPick && !picked && !canPick && <p className="mt-2 text-xs text-zinc-500">{t("rk.compareMax")}</p>}
+          {onPick && !picked && !canPick && <p className="mt-2 text-xs text-pd-muted">{t("rk.compareMax")}</p>}
         </div>
       )}
     </div>
@@ -520,7 +520,7 @@ function CompareSheet({ rackets, onClose }: { rackets: RacketWithHistory[]; onCl
 
   return (
     <Sheet title={t("rk.compareTitle")} onClose={onClose} tall>
-      <p className="mb-3 text-sm text-zinc-400">{t("rk.compareBest")}</p>
+      <p className="mb-3 text-sm text-pd-muted">{t("rk.compareBest")}</p>
       <div className="-mx-4 overflow-x-auto px-4">
         <table className="w-full min-w-[20rem] table-fixed text-sm">
           <thead>
@@ -531,25 +531,25 @@ function CompareSheet({ rackets, onClose }: { rackets: RacketWithHistory[]; onCl
                   <span className="flex flex-col items-center gap-1.5 text-center">
                     <RacketImage racket={r} size={56} />
                     <span className="line-clamp-2 text-sm font-bold leading-tight">{r.name}</span>
-                    <span className="text-xs text-zinc-500">{r.brand}</span>
+                    <span className="text-xs text-pd-muted">{r.brand}</span>
                   </span>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-900">
+          <tbody className="divide-y divide-pd-line">
             {rows.map((row) => {
               const known = row.values.filter((v): v is number => v !== null);
               const best = known.length > 1 ? (row.best === "max" ? Math.max(...known) : Math.min(...known)) : null;
               return (
                 <tr key={row.label}>
-                  <th scope="row" className="py-2.5 pr-2 text-left font-normal text-zinc-400">
+                  <th scope="row" className="py-2.5 pr-2 text-left font-normal text-pd-muted">
                     {row.label}
                   </th>
                   {row.values.map((v, i) => (
                     <td
                       key={i}
-                      className={`py-2.5 text-center tabular-nums ${v !== null && v === best ? "font-bold text-lime-300" : "text-zinc-200"}`}
+                      className={`py-2.5 text-center tabular-nums ${v !== null && v === best ? "font-bold text-pd-accent" : "text-pd-ink"}`}
                     >
                       {v === null ? "–" : row.show(v)}
                     </td>
@@ -558,11 +558,11 @@ function CompareSheet({ rackets, onClose }: { rackets: RacketWithHistory[]; onCl
               );
             })}
             <tr>
-              <th scope="row" className="py-2.5 pr-2 text-left font-normal text-zinc-400">
+              <th scope="row" className="py-2.5 pr-2 text-left font-normal text-pd-muted">
                 {t("rk.compareShape")}
               </th>
               {rackets.map((r) => (
-                <td key={r.slug} className="py-2.5 text-center text-zinc-200">
+                <td key={r.slug} className="py-2.5 text-center text-pd-ink">
                   {r.shape ? t(`rk.shape.${r.shape}`) : "–"}
                 </td>
               ))}
@@ -570,7 +570,7 @@ function CompareSheet({ rackets, onClose }: { rackets: RacketWithHistory[]; onCl
           </tbody>
         </table>
       </div>
-      <button type="button" onClick={onClose} className="mt-4 min-h-14 w-full rounded-2xl border border-zinc-800 font-semibold text-zinc-300">
+      <button type="button" onClick={onClose} className="mt-4 min-h-14 w-full rounded-2xl border border-pd-line font-semibold text-pd-ink2 bg-pd-card">
         {t("share.close")}
       </button>
     </Sheet>
@@ -616,11 +616,11 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const seg = (on: boolean) => `min-h-11 rounded-lg text-sm font-semibold ${on ? "bg-zinc-700 text-white" : "text-zinc-400"}`;
+  const seg = (on: boolean) => `min-h-11 rounded-lg text-sm font-semibold ${on ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`;
 
   return (
     <Sheet title={t("rk.finder")} onClose={onClose} tall>
-      <p className="mb-4 text-sm text-zinc-400">{t("rk.finderHint")}</p>
+      <p className="mb-4 text-sm text-pd-muted">{t("rk.finderHint")}</p>
       <Choice label={t("rk.level")}>
         {LEVELS.map((l) => (
           <button key={l} type="button" role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={seg(level === l)}>
@@ -635,7 +635,7 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </Choice>
-      <p className="mb-1.5 text-sm font-semibold text-zinc-400">{t("rk.budget")}</p>
+      <p className="mb-1.5 text-sm font-semibold text-pd-muted">{t("rk.budget")}</p>
       <div role="radiogroup" aria-label={t("rk.budget")} className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
         {BUDGETS.map((b) => (
           <button
@@ -645,7 +645,7 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
             aria-checked={budget === b}
             onClick={() => setBudget(b)}
             className={`min-h-10 shrink-0 rounded-full border px-3.5 text-sm font-semibold ${
-              budget === b ? "border-lime-300 bg-lime-300 text-zinc-950" : "border-zinc-800 text-zinc-300"
+              budget === b ? "border-pd-accent bg-pd-ink text-pd-on-ink" : "border-pd-line text-pd-ink2"
             }`}
           >
             {b === null ? t("rk.budgetAny") : t("rk.price.upTo", { n: b })}
@@ -656,20 +656,20 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
         type="button"
         onClick={suggest}
         disabled={busy}
-        className="min-h-14 w-full rounded-2xl bg-lime-300 text-lg font-bold text-zinc-950 active:bg-lime-400 disabled:opacity-60"
+        className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-60"
       >
         {busy ? t("rk.suggesting") : t("rk.suggest")}
       </button>
       {error && (
-        <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-red-300">
+        <p role="alert" className="mt-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
           {t("rk.error")}
         </p>
       )}
       {results && (
         <div ref={answer} className="mt-5 scroll-mt-4" aria-live="polite">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">{t("rk.suggestions")}</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">{t("rk.suggestions")}</p>
           {results.length === 0 ? (
-            <p className="text-sm text-zinc-500">{t("rk.suggestNone")}</p>
+            <p className="text-sm text-pd-muted">{t("rk.suggestNone")}</p>
           ) : (
             <ul className="space-y-2">
               {results.map((r) => (
@@ -688,8 +688,8 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
 function Choice({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mb-4">
-      <p className="mb-1.5 text-sm font-semibold text-zinc-400">{label}</p>
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-900 p-1">
+      <p className="mb-1.5 text-sm font-semibold text-pd-muted">{label}</p>
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-1 rounded-xl bg-pd-sunken p-1">
         {children}
       </div>
     </div>

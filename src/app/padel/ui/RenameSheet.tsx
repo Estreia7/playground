@@ -79,8 +79,8 @@ export function RenameSheet({
             if (canContinue) setStep("confirm");
           }}
         >
-          <p className="mb-4 text-sm leading-snug text-zinc-400">{t("rename.keeps")}</p>
-          <label className="mb-1.5 block text-sm font-semibold text-zinc-400" htmlFor={inputId}>
+          <p className="mb-4 text-sm leading-snug text-pd-muted">{t("rename.keeps")}</p>
+          <label className="mb-1.5 block text-sm font-semibold text-pd-muted" htmlFor={inputId}>
             {t("rename.label")}
           </label>
           <input
@@ -93,20 +93,20 @@ export function RenameSheet({
             autoCapitalize="words"
             autoComplete="off"
             enterKeyHint="next"
-            className="min-h-14 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 text-lg text-zinc-100 focus:border-lime-300 focus:outline-none"
+            className="min-h-14 w-full rounded-xl border border-pd-line-strong bg-pd-card px-4 text-lg text-pd-ink focus:border-pd-accent focus:outline-none"
           />
           <div className="mt-5 flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-14 flex-1 rounded-2xl border border-zinc-800 text-base font-semibold text-zinc-300"
+              className="min-h-14 flex-1 rounded-2xl border border-pd-line text-base font-semibold text-pd-ink2 bg-pd-card"
             >
               {t("score.cancel")}
             </button>
             <button
               type="submit"
               disabled={!canContinue}
-              className="min-h-14 flex-[2] rounded-2xl bg-lime-300 text-lg font-bold text-zinc-950 active:bg-lime-400 disabled:bg-zinc-800 disabled:text-zinc-500"
+              className="min-h-14 flex-[2] rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
             >
               {t("rename.next")}
             </button>
@@ -114,10 +114,10 @@ export function RenameSheet({
         </form>
       ) : (
         <>
-          <div className="mb-4 mt-3 overflow-hidden rounded-2xl border border-zinc-800">
+          <div className="mb-4 mt-3 overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
             <NameRow label={t("rename.from")} name={current} note={other ? tournaments(playedIn(playerId)) : undefined} muted />
             <div className="flex h-0 items-center justify-center" aria-hidden>
-              <span className="z-10 flex h-8 w-8 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-lime-300">
+              <span className="z-10 flex h-8 w-8 items-center justify-center rounded-full border border-pd-line bg-pd-page text-pd-accent">
                 ↓
               </span>
             </div>
@@ -129,17 +129,17 @@ export function RenameSheet({
           </div>
 
           {other && together ? (
-            <p role="alert" className="mb-4 rounded-xl bg-amber-400/10 px-4 py-3 text-sm leading-snug text-amber-200">
+            <p role="alert" className="mb-4 rounded-xl bg-pd-warn/10 px-4 py-3 text-sm leading-snug text-pd-warn">
               {t("rename.mergeBlocked")}
             </p>
           ) : (
-            <p className="mb-4 text-sm leading-snug text-zinc-400">
+            <p className="mb-4 text-sm leading-snug text-pd-muted">
               {other ? t("rename.mergeBody", { from: current, to: other.name }) : t("rename.confirmBody")}
             </p>
           )}
 
           {error && (
-            <p role="alert" className="mb-3 rounded-xl bg-red-500/10 px-4 py-3 text-red-300">
+            <p role="alert" className="mb-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
               {error}
             </p>
           )}
@@ -151,7 +151,7 @@ export function RenameSheet({
                 setError("");
                 setStep("edit");
               }}
-              className="min-h-14 flex-1 rounded-2xl border border-zinc-800 text-base font-semibold text-zinc-300"
+              className="min-h-14 flex-1 rounded-2xl border border-pd-line text-base font-semibold text-pd-ink2 bg-pd-card"
             >
               {t("back")}
             </button>
@@ -161,7 +161,7 @@ export function RenameSheet({
                 onClick={confirm}
                 disabled={saving}
                 autoFocus
-                className="min-h-14 flex-[2] rounded-2xl bg-lime-300 text-lg font-bold text-zinc-950 active:bg-lime-400 disabled:opacity-60"
+                className="min-h-14 flex-[2] rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-60"
               >
                 {saving ? t("score.saving") : other ? t("rename.mergeYes") : t("rename.yes")}
               </button>
@@ -175,10 +175,10 @@ export function RenameSheet({
 
 function NameRow({ label, name, note, muted = false }: { label: string; name: string; note?: string; muted?: boolean }) {
   return (
-    <div className={`flex items-baseline gap-3 px-4 py-4 ${muted ? "bg-zinc-900/40" : "bg-lime-300/[0.06]"}`}>
-      <span className="w-16 shrink-0 text-xs font-semibold uppercase tracking-wider text-zinc-500">{label}</span>
-      <span className={`min-w-0 flex-1 truncate text-lg ${muted ? "text-zinc-400" : "font-bold text-lime-300"}`}>{name}</span>
-      {note && <span className="shrink-0 text-sm tabular-nums text-zinc-500">{note}</span>}
+    <div className={`flex items-baseline gap-3 px-4 py-4 ${muted ? "bg-pd-card" : "bg-pd-accent/[0.06]"}`}>
+      <span className="w-16 shrink-0 text-xs font-semibold uppercase tracking-wider text-pd-muted">{label}</span>
+      <span className={`min-w-0 flex-1 truncate text-lg ${muted ? "text-pd-muted" : "font-bold text-pd-accent"}`}>{name}</span>
+      {note && <span className="shrink-0 text-sm tabular-nums text-pd-muted">{note}</span>}
     </div>
   );
 }

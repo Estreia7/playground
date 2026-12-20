@@ -16,7 +16,7 @@ export function QrCode({ value, label, className = "" }: { value: string; label:
       type: "svg",
       errorCorrectionLevel: "M",
       margin: 2,
-      color: { dark: "#0b1823", light: "#f3f8e2" },
+      color: { dark: "#16181d", light: "#ffffff" },
     })
       .then((s) => live && setSvg(s))
       .catch(() => live && setSvg(""));
@@ -29,7 +29,7 @@ export function QrCode({ value, label, className = "" }: { value: string; label:
     <div
       role="img"
       aria-label={label}
-      className={`aspect-square overflow-hidden rounded-xl bg-[#f3f8e2] [&>svg]:block [&>svg]:h-full [&>svg]:w-full ${className}`}
+      className={`aspect-square overflow-hidden rounded-xl bg-white ring-1 ring-pd-line [&>svg]:block [&>svg]:h-full [&>svg]:w-full ${className}`}
       // Markup made by the qrcode library from our own URL, not user content.
       dangerouslySetInnerHTML={{ __html: svg }}
     />

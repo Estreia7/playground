@@ -55,7 +55,7 @@ export function LiveSheet({ tournament: x, onClose }: { tournament: Tournament; 
 
   return (
     <Sheet title={t("live.title")} onClose={onClose} tall>
-      <p className="mb-4 text-base leading-snug text-zinc-400">{t("live.hint")}</p>
+      <p className="mb-4 text-base leading-snug text-pd-muted">{t("live.hint")}</p>
 
       <button
         type="button"
@@ -63,26 +63,26 @@ export function LiveSheet({ tournament: x, onClose }: { tournament: Tournament; 
         aria-checked={on}
         disabled={busy}
         onClick={toggle}
-        className="flex min-h-16 w-full items-center gap-4 rounded-2xl border border-zinc-800 bg-zinc-900 px-4 text-left disabled:opacity-60"
+        className="flex min-h-16 w-full items-center gap-4 rounded-2xl border border-pd-line bg-pd-card px-4 text-left disabled:opacity-60"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-bold">{t("live.toggle")}</span>
-          <span className="block text-sm leading-snug text-zinc-400">
+          <span className="block text-sm leading-snug text-pd-muted">
             {on ? t("live.toggleOn") : code ? t("live.toggleOff") : t("live.firstOn")}
           </span>
         </span>
         <span
           aria-hidden
-          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-lime-300" : "bg-zinc-700"}`}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-pd-accent" : "bg-pd-line-strong"}`}
         >
           <span
-            className={`absolute top-1 h-6 w-6 rounded-full bg-zinc-950 transition-[left] duration-200 ${on ? "left-7" : "left-1"}`}
+            className={`absolute top-1 h-6 w-6 rounded-full bg-pd-card shadow-[0_1px_3px_rgba(22,24,29,0.25)] transition-[left] duration-200 ${on ? "left-7" : "left-1"}`}
           />
         </span>
       </button>
 
       {error && (
-        <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-red-300">
+        <p role="alert" className="mt-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
           {error}
         </p>
       )}
@@ -92,9 +92,9 @@ export function LiveSheet({ tournament: x, onClose }: { tournament: Tournament; 
           <div className="flex items-center gap-4">
             <QrCode value={url} label={t("live.scan")} className="w-32 shrink-0 sm:w-36" />
             <div className="min-w-0">
-              <p className="font-[family-name:var(--font-live)] text-3xl font-bold tracking-wider text-lime-300">{code}</p>
-              <p className="mt-1 break-all text-base text-zinc-200">{shortText}</p>
-              <p className="mt-1 text-sm leading-snug text-zinc-500">{t("live.scan")}</p>
+              <p className="font-[family-name:var(--font-live)] text-3xl font-bold tracking-wider text-pd-accent">{code}</p>
+              <p className="mt-1 break-all text-base text-pd-ink">{shortText}</p>
+              <p className="mt-1 text-sm leading-snug text-pd-muted">{t("live.scan")}</p>
             </div>
           </div>
 
@@ -102,16 +102,16 @@ export function LiveSheet({ tournament: x, onClose }: { tournament: Tournament; 
             <button
               type="button"
               onClick={copy}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-zinc-800 font-semibold active:bg-zinc-700"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-pd-sunken font-semibold active:bg-pd-line-strong"
             >
-              {copied ? <IconCheck size={18} className="text-lime-300" /> : <IconCopy size={18} />}
+              {copied ? <IconCheck size={18} className="text-pd-accent" /> : <IconCopy size={18} />}
               {copied ? t("live.copied") : t("live.copy")}
             </button>
             <a
               href={`/padel/live/${code}`}
               target="_blank"
               rel="noopener"
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-lime-300 font-bold text-zinc-950 active:bg-lime-400"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-pd-ink font-bold text-pd-on-ink active:bg-pd-ink-press"
             >
               <IconExternal size={18} />
               {t("live.open")}

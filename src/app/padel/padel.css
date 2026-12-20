@@ -5,14 +5,46 @@
    setting, an old browser — the page renders complete and still: cards flat,
    the rally frozen with the ball over the net, lists already in place.
 
-   Colours come from the logo: its navy is the ink, its ball the accent. */
+   Colours: a light, quiet workspace — white cards on a cool grey page, near-
+   black ink for text and the main action, one calm blue for whatever is
+   selected, in progress or worth a look, red for losses and errors, green for
+   wins. The logo keeps its own navy and lime on its tile.
+
+   The components use these as Tailwind colours (bg-pd-card, text-pd-muted…),
+   registered in app/globals.css. */
 
 .pd {
+  --pd-page: #f3f4f8;
+  --pd-card: #ffffff;
+  --pd-sunken: #eef0f4;
+  --pd-line: #e6e8ee;
+  --pd-line-strong: #d3d7e0;
+  --pd-ink: #16181d;
+  --pd-ink-press: #2c3039;
+  --pd-ink2: #3b404c;
+  --pd-muted: #676d7c;
+  --pd-faint: #9ea3b0;
+  --pd-on-ink: #ffffff;
+  --pd-accent: #3563e9;
+  --pd-accent-soft: #e8eefd;
+  --pd-danger: #c7372d;
+  --pd-warn: #a3660c;
+  --pd-good: #23824a;
+  --pd-shadow: 0 1px 2px rgba(22, 24, 29, 0.04), 0 2px 8px -2px rgba(22, 24, 29, 0.06);
+  --pd-shadow-lift: 0 2px 4px rgba(22, 24, 29, 0.05), 0 14px 30px -12px rgba(22, 24, 29, 0.16);
+
+  /* The logo's own colours, for the logo tile and the drawings. */
   --pd-navy: #0b1823;
-  --pd-navy-2: #12283a;
   --pd-ball: #cbed09;
   --pd-tile: #f3f8e2;
   --pd-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: light;
+}
+
+/* Cards sit on the page with a soft shadow under a hairline border, the way
+   paper sits on a desk: the border draws the edge, the shadow the depth. */
+.pd :where(.rounded-xl, .rounded-2xl, .rounded-3xl).bg-pd-card.border {
+  box-shadow: var(--pd-shadow);
 }
 
 /* ── Tilt cards ────────────────────────────────────────────────
@@ -62,14 +94,12 @@
      beat them: this sheet is unlayered, and unlayered CSS outranks Tailwind's
      utilities whatever the specificity. */
   overflow: hidden;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 30px -18px rgba(0, 0, 0, 0.75),
-    0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--pd-shadow);
   transition: box-shadow 520ms var(--pd-ease);
 }
 
 .pd-tilt[data-active="true"] .pd-tilt__face {
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 26px 40px -20px rgba(0, 0, 0, 0.85),
-    0 4px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--pd-shadow-lift);
 }
 
 /* A soft highlight that follows the pointer, so the surface reads as glossy
@@ -82,8 +112,8 @@
   opacity: 0;
   background: radial-gradient(
     circle at var(--gx, 50%) var(--gy, 0%),
-    rgba(255, 255, 255, 0.16),
-    rgba(255, 255, 255, 0) 58%
+    rgba(53, 99, 233, 0.06),
+    rgba(53, 99, 233, 0) 58%
   );
   transition: opacity 320ms var(--pd-ease);
 }
@@ -398,11 +428,12 @@
 
 /* Browser surfaces that belong to the palette rather than the default. */
 .pd ::selection {
-  background: rgba(203, 237, 9, 0.35);
-  color: #fff;
+  background: var(--pd-accent-soft);
+  color: var(--pd-ink);
 }
 .pd {
-  scrollbar-color: #27272a transparent;
+  scrollbar-color: var(--pd-line-strong) transparent;
+  caret-color: var(--pd-accent);
 }
 
 /* ── Charts ────────────────────────────────────────────────────
@@ -418,7 +449,7 @@
   cursor: crosshair;
 }
 .pd-hit:focus-visible {
-  stroke: #bef264;
+  stroke: var(--pd-accent);
   stroke-width: 1.5;
   rx: 6;
 }
@@ -527,20 +558,23 @@
    ordinary page that scrolls. */
 
 .lv {
-  --lv-line: rgba(203, 237, 9, 0.38);
-  --lv-rule: rgba(159, 176, 191, 0.14);
-  --lv-muted: #9fb0bf;
+  --lv-line: rgba(53, 99, 233, 0.35);
+  --lv-rule: var(--pd-line);
+  --lv-muted: var(--pd-muted);
   --lv-page-ms: 20000ms;
+  /* Inside the board "ball" is the highlight and "navy" the ink drawn on it:
+     the light board highlights in blue with white on top. */
+  --pd-ball: var(--pd-accent);
+  --pd-navy: #ffffff;
   background:
-    radial-gradient(120% 80% at 50% -10%, #17344b 0%, transparent 60%),
-    radial-gradient(70% 60% at 50% 115%, rgba(203, 237, 9, 0.07) 0%, transparent 70%),
-    var(--pd-navy);
+    radial-gradient(90% 60% at 50% -10%, #e7ecfb 0%, transparent 60%),
+    var(--pd-page);
   font-size: 15px;
 }
 
 .lv ::selection {
-  background: var(--pd-ball);
-  color: var(--pd-navy);
+  background: var(--pd-accent-soft);
+  color: var(--pd-ink);
 }
 
 @media (min-width: 1024px) and (min-height: 560px) {
@@ -556,11 +590,14 @@
 }
 
 /* The faint court lines behind everything: a padel court seen from above. */
+/* Kept for the dark board; on the light board the lines read as stray marks
+   across the cards, so it stays out of the way. */
 .lv-court {
+  display: none;
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.03;
+  opacity: 0.05;
   background:
     linear-gradient(var(--pd-ball), var(--pd-ball)) center / 2px 100% no-repeat,
     linear-gradient(90deg, transparent 0 22%, var(--pd-ball) 22% calc(22% + 2px), transparent 0 calc(78% - 2px), var(--pd-ball) calc(78% - 2px) 78%, transparent 0) center / 100% 100% no-repeat,
@@ -599,7 +636,7 @@
 }
 
 .pd-live-dot {
-  box-shadow: 0 0 0 0 rgba(203, 237, 9, 0.6);
+  box-shadow: 0 0 0 0 rgba(53, 99, 233, 0.5);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -608,10 +645,10 @@
   }
   @keyframes pd-live-pulse {
     0% {
-      box-shadow: 0 0 0 0 rgba(203, 237, 9, 0.55);
+      box-shadow: 0 0 0 0 rgba(53, 99, 233, 0.45);
     }
     100% {
-      box-shadow: 0 0 0 0.7em rgba(203, 237, 9, 0);
+      box-shadow: 0 0 0 0.7em rgba(53, 99, 233, 0);
     }
   }
 
@@ -621,11 +658,11 @@
   }
   @keyframes lv-fresh {
     0% {
-      background-color: rgba(203, 237, 9, 0.32);
+      background-color: rgba(53, 99, 233, 0.16);
       transform: scale(1.025);
     }
     100% {
-      background-color: rgba(203, 237, 9, 0.06);
+      background-color: rgba(53, 99, 233, 0.04);
       transform: scale(1);
     }
   }
@@ -676,6 +713,6 @@
 /* Without motion the fresh card still stands out, just without moving. */
 @media (prefers-reduced-motion: reduce) {
   .lv-fresh {
-    background-color: rgba(203, 237, 9, 0.1);
+    background-color: rgba(53, 99, 233, 0.08);
   }
 }

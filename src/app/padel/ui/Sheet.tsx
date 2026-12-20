@@ -52,15 +52,15 @@ export function Sheet({
       aria-labelledby={titleId}
       onClick={(e) => e.stopPropagation()}
     >
-      <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-black/70" />
+      <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-pd-ink/40" />
       <div
         ref={panel}
         tabIndex={-1}
-        className={`pd-sheet relative outline-none w-full max-w-xl rounded-t-3xl border-t border-zinc-800 bg-zinc-950 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 ${
+        className={`pd-sheet relative outline-none w-full max-w-xl rounded-t-3xl border-t border-pd-line bg-pd-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 ${
           tall ? "max-h-[94dvh] overflow-y-auto" : ""
         }`}
       >
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-zinc-700" aria-hidden />
+        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-pd-line-strong" aria-hidden />
         <h2 id={titleId} className="mb-1 text-xl font-bold tracking-tight">
           {title}
         </h2>

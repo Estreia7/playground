@@ -105,23 +105,23 @@ export function ScoreSheet({
     const on = side === s;
     return (
       <div
-        className={`flex items-center gap-2 rounded-2xl border-2 p-3 ${on ? "border-lime-300 bg-lime-300/10" : "border-zinc-800 bg-zinc-900"}`}
+        className={`flex items-center gap-2 rounded-2xl border-2 p-3 ${on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"}`}
       >
         <button type="button" onClick={() => setSide(s)} aria-pressed={on} className="min-h-14 min-w-0 flex-1 text-left">
-          <span className={`block text-lg font-semibold leading-tight ${on ? "text-white" : "text-zinc-300"}`}>{names(s)}</span>
+          <span className={`block text-lg font-semibold leading-tight ${on ? "text-pd-ink" : "text-pd-ink2"}`}>{names(s)}</span>
         </button>
         <button
           type="button"
           onClick={() => nudge(s, -1)}
           aria-label={t("stepper.less")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-xl font-bold active:bg-zinc-700"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pd-sunken text-xl font-bold active:bg-pd-line-strong"
         >
           −
         </button>
         <button
           type="button"
           onClick={() => setSide(s)}
-          className={`w-14 shrink-0 text-center text-4xl font-bold tabular-nums ${on ? "text-lime-300" : "text-zinc-200"}`}
+          className={`w-14 shrink-0 text-center text-4xl font-bold tabular-nums ${on ? "text-pd-accent" : "text-pd-ink"}`}
         >
           {value ?? "–"}
         </button>
@@ -129,7 +129,7 @@ export function ScoreSheet({
           type="button"
           onClick={() => nudge(s, 1)}
           aria-label={t("stepper.more")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-xl font-bold active:bg-zinc-700"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pd-sunken text-xl font-bold active:bg-pd-line-strong"
         >
           +
         </button>
@@ -139,10 +139,10 @@ export function ScoreSheet({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-black/70" />
-      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-zinc-800 bg-zinc-950 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-zinc-700" aria-hidden />
-        <p className="mb-3 text-center text-sm font-semibold uppercase tracking-wider text-zinc-500">
+      <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-pd-ink/40" />
+      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-pd-line bg-pd-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-pd-line-strong" aria-hidden />
+        <p className="mb-3 text-center text-sm font-semibold uppercase tracking-wider text-pd-muted">
           {title}
         </p>
 
@@ -151,10 +151,10 @@ export function ScoreSheet({
           {sideCard("b", b)}
         </div>
 
-        <p className="mb-2 mt-4 text-sm text-zinc-400">
+        <p className="mb-2 mt-4 text-sm text-pd-muted">
           {t(points !== null ? "score.pointsFor" : "score.gamesFor", { names: names(side) })}
           {points !== null && current !== null && (
-            <span className="text-zinc-500"> — {t("score.other", { n: points - current })}</span>
+            <span className="text-pd-muted"> — {t("score.other", { n: points - current })}</span>
           )}
         </p>
         <div className="grid grid-cols-7 gap-1.5">
@@ -165,7 +165,7 @@ export function ScoreSheet({
               onClick={() => pick(v)}
               aria-pressed={current === v}
               className={`h-11 rounded-xl text-lg font-bold tabular-nums ${
-                current === v ? "bg-lime-300 text-zinc-950" : "bg-zinc-900 text-zinc-200 active:bg-zinc-800"
+                current === v ? "bg-pd-ink text-pd-on-ink" : "bg-pd-card text-pd-ink active:bg-pd-line"
               }`}
             >
               {v}
@@ -174,23 +174,23 @@ export function ScoreSheet({
         </div>
 
         {level && !error && (
-          <p role="status" className="mt-3 rounded-xl bg-amber-400/10 px-4 py-3 text-amber-200">
+          <p role="status" className="mt-3 rounded-xl bg-pd-warn/10 px-4 py-3 text-pd-warn">
             {t("err.needWinner")}
           </p>
         )}
 
         {error && (
-          <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-red-300">
+          <p role="alert" className="mt-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
             {error}
           </p>
         )}
 
         {/* Pinned, so Save is always under the thumb however long the pad is. */}
-        <div className="sticky bottom-0 -mx-4 mt-3 flex gap-2 bg-zinc-950 px-4 pt-2">
+        <div className="sticky bottom-0 -mx-4 mt-3 flex gap-2 bg-pd-page px-4 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-14 flex-1 rounded-2xl border border-zinc-800 text-base font-semibold text-zinc-300"
+            className="min-h-14 flex-1 rounded-2xl border border-pd-line text-base font-semibold text-pd-ink2 bg-pd-card"
           >
             {t("score.cancel")}
           </button>
@@ -198,7 +198,7 @@ export function ScoreSheet({
             type="button"
             disabled={!ready || saving}
             onClick={() => save(a, b)}
-            className="min-h-14 flex-[2] rounded-2xl bg-lime-300 text-lg font-bold text-zinc-950 active:bg-lime-400 disabled:bg-zinc-800 disabled:text-zinc-500"
+            className="min-h-14 flex-[2] rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
           >
             {saving ? t("score.saving") : t("score.save")}
           </button>
@@ -208,7 +208,7 @@ export function ScoreSheet({
             type="button"
             disabled={saving}
             onClick={() => save(null, null)}
-            className="mt-2 min-h-12 w-full text-sm font-semibold text-red-400"
+            className="mt-2 min-h-12 w-full text-sm font-semibold text-pd-danger"
           >
             {t("score.clear")}
           </button>

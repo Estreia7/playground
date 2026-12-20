@@ -33,7 +33,7 @@ export function HomeView() {
         ) : club.tournaments.length === 0 ? (
           <div className="flex flex-col items-center py-8 text-center">
             <EmptyArt kind="court" />
-            <p className="mt-2 max-w-xs text-zinc-500">{t("home.empty")}</p>
+            <p className="mt-2 max-w-xs text-pd-muted">{t("home.empty")}</p>
           </div>
         ) : (
           <>
@@ -78,19 +78,19 @@ function NewTournamentCard() {
     <TiltCard
       href="/padel/new"
       className="rounded-3xl"
-      faceClassName="rounded-3xl border border-lime-300/25 bg-[linear-gradient(180deg,#12283a_0%,#0b1823_100%)]"
+      faceClassName="rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_70%)]"
       backdrop={<CourtBackdrop />}
       max={7}
       lift={1.02}
     >
       <span className="relative block min-h-[196px]">
         <span className="pd-z3 relative z-10 flex items-center gap-3 px-5 pt-5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime-300 text-zinc-950">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pd-ink text-pd-on-ink">
             <IconPlus size={24} />
           </span>
           <span className="min-w-0">
-            <span className="block text-xl font-bold leading-tight text-white">{t("home.new")}</span>
-            <span className="block text-sm leading-snug text-zinc-300">{t("home.newHint")}</span>
+            <span className="block text-xl font-bold leading-tight text-pd-ink">{t("home.new")}</span>
+            <span className="block text-sm leading-snug text-pd-ink2">{t("home.newHint")}</span>
           </span>
         </span>
         <CourtAction />
@@ -112,32 +112,32 @@ function TournamentCard({ tournament: x }: { tournament: Tournament }) {
     <TiltCard
       href={`/padel/t/${x.id}`}
       className="rounded-2xl"
-      faceClassName="rounded-2xl border border-zinc-800 bg-zinc-900/70"
+      faceClassName="rounded-2xl border border-pd-line bg-pd-card"
       max={5}
       lift={1.01}
     >
       <span className="pd-z1 block p-4">
         <span className="flex items-start justify-between gap-3">
           <span className="min-w-0 truncate text-lg font-bold">{x.name}</span>
-          <span className="shrink-0 text-sm text-zinc-500">{date}</span>
+          <span className="shrink-0 text-sm text-pd-muted">{date}</span>
         </span>
-        <span className="mt-0.5 block text-sm text-zinc-400">
+        <span className="mt-0.5 block text-sm text-pd-muted">
           {t(`format.${x.format}`)} · {t("home.players", { n: x.playerIds.length })}
         </span>
         {winner ? (
           <span className="mt-3 flex items-center gap-2 text-base">
-            <IconTrophy size={20} className="shrink-0 text-lime-300" />
-            <span className="truncate font-semibold text-lime-300">{winner.ids.map(nameOf).join(" / ")}</span>
+            <IconTrophy size={20} className="shrink-0 text-pd-accent" />
+            <span className="truncate font-semibold text-pd-accent">{winner.ids.map(nameOf).join(" / ")}</span>
           </span>
         ) : (
           <span className="mt-3 block">
-            <span className="block h-2 overflow-hidden rounded-full bg-zinc-800">
+            <span className="block h-2 overflow-hidden rounded-full bg-pd-sunken">
               <span
-                className="pd-bar block h-full rounded-full bg-lime-300"
+                className="pd-bar block h-full rounded-full bg-pd-accent"
                 style={{ width: `${p.total ? (p.scored / p.total) * 100 : 0}%` }}
               />
             </span>
-            <span className="mt-1.5 block text-sm tabular-nums text-zinc-500">
+            <span className="mt-1.5 block text-sm tabular-nums text-pd-muted">
               {t("home.progress", { scored: p.scored, total: p.total })}
             </span>
           </span>

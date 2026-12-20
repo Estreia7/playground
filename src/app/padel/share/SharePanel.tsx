@@ -208,14 +208,14 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
 
   return (
     <div className="fixed inset-0 z-40" role="presentation">
-      <div className="pd-scrim absolute inset-0 bg-black/65" onClick={onClose} aria-hidden="true" />
+      <div className="pd-scrim absolute inset-0 bg-pd-ink/40" onClick={onClose} aria-hidden="true" />
 
       <div
         ref={sheet}
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-title"
-        className="pd-sheet absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-3xl border-t border-zinc-800 bg-zinc-900 pb-[env(safe-area-inset-bottom)]"
+        className="pd-sheet absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-3xl border-t border-pd-line bg-pd-card pb-[env(safe-area-inset-bottom)]"
       >
         <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4">
           <h2 id="share-title" className="text-lg font-bold">
@@ -225,17 +225,17 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
             type="button"
             onClick={onClose}
             aria-label={t("share.close")}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-400 active:bg-zinc-800"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-pd-muted active:bg-pd-line"
           >
             <IconClose size={22} />
           </button>
         </div>
 
         <div className="overflow-y-auto px-4 pb-4 [scrollbar-width:thin]">
-          <p className="mb-4 text-sm leading-relaxed text-zinc-400">{t("share.hint")}</p>
+          <p className="mb-4 text-sm leading-relaxed text-pd-muted">{t("share.hint")}</p>
 
           {!hasMatches ? (
-            <p className="py-10 text-center text-zinc-500">{t("share.empty")}</p>
+            <p className="py-10 text-center text-pd-muted">{t("share.empty")}</p>
           ) : (
             <ul className="space-y-3">
               {pages.map((page, i) => (
@@ -260,14 +260,14 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
               type="button"
               disabled={!ready}
               onClick={() => shareFiles(pages.map((p) => p.number))}
-              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-lime-300/40 text-base font-semibold text-lime-300 active:bg-lime-300/10 disabled:opacity-40"
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-pd-accent/40 text-base font-semibold text-pd-accent active:bg-pd-accent/10 disabled:opacity-40"
             >
               <IconShare size={20} />
               {t("share.shareAll")}
             </button>
           )}
 
-          {moreToCome && <p className="mt-4 text-center text-sm text-zinc-500">{t("share.more")}</p>}
+          {moreToCome && <p className="mt-4 text-center text-sm text-pd-muted">{t("share.more")}</p>}
         </div>
 
         {/* What just happened, said aloud to screen readers and shown briefly. */}
@@ -275,7 +275,7 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
           {notice && (
             <p
               className={`mx-4 mb-4 rounded-xl px-4 py-3 text-center text-sm font-semibold ${
-                notice.ok ? "bg-lime-300 text-zinc-950" : "bg-red-500/20 text-red-200"
+                notice.ok ? "bg-pd-ink text-pd-on-ink" : "bg-pd-danger/20 text-pd-danger"
               }`}
             >
               {notice.text}
@@ -316,20 +316,20 @@ function ImageCard({
       : t("share.rounds", { from: page.fromRound, to: page.toRound });
 
   const secondary =
-    "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-zinc-800 px-2 text-sm font-semibold text-zinc-200 active:bg-zinc-700";
+    "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-pd-sunken px-2 text-sm font-semibold text-pd-ink active:bg-pd-line-strong";
 
   return (
-    <li className="rounded-2xl border border-zinc-800 bg-zinc-950/50 p-3">
+    <li className="rounded-2xl border border-pd-line bg-pd-page p-3">
       <div className="flex gap-3">
         <div
-          className="w-[104px] shrink-0 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-800"
+          className="w-[104px] shrink-0 overflow-hidden rounded-lg border border-pd-line bg-pd-sunken"
           style={{ aspectRatio: `${IMAGE_WIDTH} / ${page.height}` }}
         >
           {entry && entry !== "error" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={entry.url} alt="" className="h-full w-full object-cover" draggable={false} />
           ) : entry === "error" ? (
-            <span className="flex h-full items-center justify-center p-2 text-center text-xs text-zinc-500">
+            <span className="flex h-full items-center justify-center p-2 text-center text-xs text-pd-muted">
               {t("share.failed")}
             </span>
           ) : null}
@@ -337,14 +337,14 @@ function ImageCard({
 
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="font-bold leading-tight">{t("share.imageOf", { n: page.number, total: page.total })}</p>
-          <p className="text-sm text-zinc-400">{label}</p>
+          <p className="text-sm text-pd-muted">{label}</p>
           <button
             type="button"
             data-first={first ? "" : undefined}
             onClick={onCopy}
             disabled={status === "busy" || entry === "error"}
             className={`mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-bold transition-colors ${
-              done ? "bg-zinc-800 text-lime-300" : "bg-lime-300 text-zinc-950 active:bg-lime-400"
+              done ? "bg-pd-sunken text-pd-accent" : "bg-pd-ink text-pd-on-ink active:bg-pd-ink-press"
             } disabled:opacity-50`}
           >
             {done ? <IconCheck size={20} /> : <IconCopy size={20} />}

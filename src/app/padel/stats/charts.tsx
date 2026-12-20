@@ -26,16 +26,16 @@ import { tallyWinRate, type PairTally, type Result } from "../core/playerStats.t
      by the animation, so if it never runs the chart is simply there. */
 
 export const INK = {
-  win: "#bef264",
-  loss: "#f87171",
-  draw: "#71717a",
-  grid: "#27272a",
+  win: "#3563e9",
+  loss: "#e5534b",
+  draw: "#b4b9c4",
+  grid: "#eceef3",
   /** The reference line is a step brighter than the grid so it reads as a line
       that means something rather than as part of the scale. */
-  ref: "#52525b",
-  axis: "#a1a1aa",
+  ref: "#c3c8d2",
+  axis: "#676d7c",
   /** The card colour, used for the 2px gaps and the rings around dots. */
-  surface: "#111113",
+  surface: "#ffffff",
 } as const;
 
 const RESULT_WORD: Record<Result, "stats.c.resultW" | "stats.c.resultD" | "stats.c.resultL"> = {
@@ -121,14 +121,14 @@ function Tooltip({ tip, width }: { tip: TipData | null; width: number }) {
   return (
     <div
       role="status"
-      className="pointer-events-none absolute z-20 w-max max-w-[148px] rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 shadow-lg"
+      className="pointer-events-none absolute z-20 w-max max-w-[148px] rounded-lg border border-pd-line-strong bg-pd-sunken px-2.5 py-1.5 shadow-lg"
       style={{ left, top: Math.max(tip.y, 34), transform: "translate(-50%, calc(-100% - 10px))" }}
     >
       {/* Values lead and names follow: the reader already has the mark and wants
           the number. */}
-      <div className="text-sm font-bold leading-tight text-zinc-50">{tip.value}</div>
-      <div className="text-xs leading-tight text-zinc-300">{tip.title}</div>
-      {tip.sub && <div className="mt-0.5 text-xs leading-tight text-zinc-400">{tip.sub}</div>}
+      <div className="text-sm font-bold leading-tight text-pd-ink">{tip.value}</div>
+      <div className="text-xs leading-tight text-pd-ink2">{tip.title}</div>
+      {tip.sub && <div className="mt-0.5 text-xs leading-tight text-pd-muted">{tip.sub}</div>}
     </div>
   );
 }
@@ -154,19 +154,19 @@ export function ChartCard({
     <section
       ref={ref}
       data-in={seen ? "true" : "false"}
-      className="pd-chart mb-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
+      className="pd-chart mb-4 rounded-2xl border border-pd-line bg-pd-card p-4"
     >
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-bold leading-tight">{title}</h3>
-          {note && <p className="mt-1 text-xs leading-snug text-zinc-400">{note}</p>}
+          {note && <p className="mt-1 text-xs leading-snug text-pd-muted">{note}</p>}
         </div>
         {table && (
           <button
             type="button"
             aria-pressed={asTable}
             onClick={() => setAsTable((v) => !v)}
-            className="min-h-9 shrink-0 rounded-lg border border-zinc-800 px-2.5 text-xs font-semibold text-zinc-300 active:bg-zinc-800"
+            className="min-h-9 shrink-0 rounded-lg border border-pd-line px-2.5 text-xs font-semibold text-pd-ink2 active:bg-pd-line"
           >
             {asTable ? t("stats.c.chart") : t("stats.c.table")}
           </button>
@@ -178,7 +178,7 @@ export function ChartCard({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-zinc-400">
+                <tr className="text-left text-xs text-pd-muted">
                   {table.head.map((h, i) => (
                     <th key={i} className={`pb-2 font-semibold ${i > 0 ? "text-right" : ""}`}>
                       {h}
@@ -186,11 +186,11 @@ export function ChartCard({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800">
+              <tbody className="divide-y divide-pd-line">
                 {table.rows.map((row, r) => (
                   <tr key={r}>
                     {row.map((cell, i) => (
-                      <td key={i} className={`py-2 tabular-nums ${i > 0 ? "text-right text-zinc-200" : "font-semibold"}`}>
+                      <td key={i} className={`py-2 tabular-nums ${i > 0 ? "text-right text-pd-ink" : "font-semibold"}`}>
                         {cell}
                       </td>
                     ))}
@@ -218,9 +218,9 @@ export function ResultsBar({ won, drawn, lost }: { won: number; drawn: number; l
   if (total === 0) return null;
 
   const parts = [
-    { key: "W", n: won, colour: INK.win, ink: "#09090b", label: t("stats.wins") },
-    { key: "D", n: drawn, colour: INK.draw, ink: "#fafafa", label: t("stats.draws") },
-    { key: "L", n: lost, colour: INK.loss, ink: "#09090b", label: t("stats.losses") },
+    { key: "W", n: won, colour: INK.win, ink: "#ffffff", label: t("stats.wins") },
+    { key: "D", n: drawn, colour: INK.draw, ink: "#16181d", label: t("stats.draws") },
+    { key: "L", n: lost, colour: INK.loss, ink: "#ffffff", label: t("stats.losses") },
   ].filter((p) => p.n > 0);
 
   return (
@@ -248,11 +248,11 @@ export function ResultsBar({ won, drawn, lost }: { won: number; drawn: number; l
 
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
         {parts.map((p) => (
-          <li key={p.key} className="flex items-center gap-2 text-zinc-300">
+          <li key={p.key} className="flex items-center gap-2 text-pd-ink2">
             <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: p.colour }} />
             <span>{p.label}</span>
-            <span className="font-semibold tabular-nums text-zinc-100">{p.n}</span>
-            <span className="tabular-nums text-zinc-400">{Math.round((p.n / total) * 100)}%</span>
+            <span className="font-semibold tabular-nums text-pd-ink">{p.n}</span>
+            <span className="tabular-nums text-pd-muted">{Math.round((p.n / total) * 100)}%</span>
           </li>
         ))}
       </ul>
@@ -423,7 +423,7 @@ export function ColumnChart({
                   textAnchor="middle"
                   fontSize="10.5"
                   fontWeight="700"
-                  fill="#e4e4e7"
+                  fill="#16181d"
                   className="pd-fadein"
                   style={{ ["--i" as string]: i }}
                 >
@@ -553,7 +553,7 @@ export function FormChart({ results }: { results: Result[] }) {
       <svg
         ref={svg}
         viewBox={`0 0 ${W} ${H}`}
-        className="block h-auto w-full touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-lime-300/70"
+        className="block h-auto w-full touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-pd-accent/70"
         role="img"
         aria-label={t("stats.c.ariaLine")}
         tabIndex={0}
@@ -622,7 +622,7 @@ export function FormChart({ results }: { results: Result[] }) {
             textAnchor="end"
             fontSize="12"
             fontWeight="700"
-            fill="#f4f4f5"
+            fill="#16181d"
             className="pd-fadein"
           >
             {Math.round(last.rate)}%
@@ -659,7 +659,7 @@ export function RateBars({
 
   return (
     <>
-      <ul className="divide-y divide-zinc-800/70">
+      <ul className="divide-y divide-pd-line">
         {shown.map((row, i) => {
           const rate = Math.round(tallyWinRate(row) * 100);
           const thin = row.played < minSample;
@@ -675,7 +675,7 @@ export function RateBars({
                 <ResultStrip results={row.results} />
               </div>
               <div className="mt-1.5 flex items-center gap-3">
-                <div className="relative h-2 flex-1 rounded-[4px] bg-zinc-800">
+                <div className="relative h-2 flex-1 rounded-[4px] bg-pd-sunken">
                   <div
                     className="pd-hbar absolute inset-y-0 left-0 rounded-r-[4px]"
                     style={{
@@ -686,11 +686,11 @@ export function RateBars({
                     }}
                   />
                   {/* 50%: the line between a partner that is good for you and one that is not. */}
-                  <span aria-hidden className="absolute -bottom-1 -top-1 left-1/2 w-px bg-zinc-500" />
+                  <span aria-hidden className="absolute -bottom-1 -top-1 left-1/2 w-px bg-pd-faint" />
                 </div>
                 <span className="w-[4.6rem] shrink-0 text-right tabular-nums">
-                  <strong className="text-base text-zinc-50">{rate}%</strong>{" "}
-                  <span className="text-xs text-zinc-400">
+                  <strong className="text-base text-pd-ink">{rate}%</strong>{" "}
+                  <span className="text-xs text-pd-muted">
                     {row.won}/{row.played}
                   </span>
                 </span>
@@ -705,7 +705,7 @@ export function RateBars({
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="mt-1 min-h-11 w-full rounded-xl text-sm font-semibold text-zinc-300 active:bg-zinc-800"
+          className="mt-1 min-h-11 w-full rounded-xl text-sm font-semibold text-pd-ink2 active:bg-pd-line"
         >
           {open ? "−" : `+ ${rows.length - limit}`}
         </button>

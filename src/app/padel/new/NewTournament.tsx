@@ -178,7 +178,7 @@ export function NewTournament() {
   }
 
   const input =
-    "min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-lime-300 focus:outline-none";
+    "min-h-12 w-full rounded-xl border border-pd-line bg-pd-card px-4 text-base text-pd-ink placeholder:text-pd-faint focus:border-pd-accent focus:outline-none";
 
   return (
     <>
@@ -204,11 +204,11 @@ export function NewTournament() {
                 }}
                 aria-pressed={format === f}
                 className={`block w-full rounded-2xl border p-4 text-left ${
-                  format === f ? "border-lime-300 bg-lime-300/10" : "border-zinc-800 bg-zinc-900/60"
+                  format === f ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
                 }`}
               >
-                <span className={`block text-lg font-bold ${format === f ? "text-lime-300" : ""}`}>{t(`format.${f}`)}</span>
-                <span className="mt-0.5 block text-sm leading-snug text-zinc-400">{t(`format.${f}.desc`)}</span>
+                <span className={`block text-lg font-bold ${format === f ? "text-pd-accent" : ""}`}>{t(`format.${f}`)}</span>
+                <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
               </button>
             ))}
           </div>
@@ -233,7 +233,7 @@ export function NewTournament() {
               enterKeyHint="done"
               className={input}
             />
-            <button type="submit" className="min-h-12 shrink-0 rounded-xl bg-zinc-800 px-4 font-semibold active:bg-zinc-700">
+            <button type="submit" className="min-h-12 shrink-0 rounded-xl bg-pd-sunken px-4 font-semibold active:bg-pd-line-strong">
               {t("new.add")}
             </button>
           </form>
@@ -241,16 +241,16 @@ export function NewTournament() {
           {known.length > 0 && (
             <div className="mt-3">
               <div className="mb-2 flex min-h-10 items-center justify-between gap-2">
-                <p className="text-sm text-zinc-500">
+                <p className="text-sm text-pd-muted">
                   {t("new.known")}
-                  {query && <span className="text-zinc-400"> · {t("new.knownFiltered", { n: shown.length, total: known.length })}</span>}
+                  {query && <span className="text-pd-muted"> · {t("new.knownFiltered", { n: shown.length, total: known.length })}</span>}
                 </p>
                 <button
                   type="button"
                   onClick={() => setEditingNames((v) => !v)}
                   aria-pressed={editingNames}
                   className={`flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${
-                    editingNames ? "bg-lime-300 text-zinc-950" : "text-zinc-400 active:bg-zinc-900"
+                    editingNames ? "bg-pd-ink text-pd-on-ink" : "text-pd-muted active:bg-pd-sunken"
                   }`}
                 >
                   {editingNames ? (
@@ -263,7 +263,7 @@ export function NewTournament() {
                   )}
                 </button>
               </div>
-              {editingNames && <p className="mb-2 text-sm leading-snug text-lime-300/80">{t("new.editHint")}</p>}
+              {editingNames && <p className="mb-2 text-sm leading-snug text-pd-accent">{t("new.editHint")}</p>}
               <div className="flex flex-wrap gap-2">
                 {shown.map((p) => {
                   const on = players.some((x) => same(x, p.name));
@@ -274,10 +274,10 @@ export function NewTournament() {
                         type="button"
                         onClick={() => setRenaming(p.id)}
                         aria-label={t("new.editAria", { name: p.name })}
-                        className="flex min-h-11 items-center gap-2 rounded-full border border-dashed border-zinc-600 px-4 text-base text-zinc-200 active:border-lime-300"
+                        className="flex min-h-11 items-center gap-2 rounded-full border border-dashed border-pd-line-strong px-4 text-base text-pd-ink active:border-pd-accent"
                       >
                         {p.name}
-                        <IconPencil size={14} className="text-zinc-500" />
+                        <IconPencil size={14} className="text-pd-muted" />
                       </button>
                     );
                   }
@@ -292,7 +292,7 @@ export function NewTournament() {
                       }}
                       aria-pressed={on}
                       className={`min-h-11 rounded-full border px-4 text-base ${
-                        on ? "border-lime-300 bg-lime-300 font-semibold text-zinc-950" : "border-zinc-700 text-zinc-300"
+                        on ? "border-pd-accent bg-pd-ink font-semibold text-pd-on-ink" : "border-pd-line-strong text-pd-ink2"
                       }`}
                     >
                       {p.name}
@@ -301,33 +301,33 @@ export function NewTournament() {
                 })}
               </div>
               {query && shown.length === 0 && (
-                <p className="text-sm text-zinc-500">{t("new.noMatch", { q: draft.split(/[,;\n]/).pop()?.trim() ?? "" })}</p>
+                <p className="text-sm text-pd-muted">{t("new.noMatch", { q: draft.split(/[,;\n]/).pop()?.trim() ?? "" })}</p>
               )}
             </div>
           )}
           {renaming && <RenameSheet playerId={renaming} onClose={() => setRenaming(null)} onRenamed={renamed} />}
 
           {n === 0 ? (
-            <p className="mt-3 text-sm text-zinc-500">{t("new.noneYet")}</p>
+            <p className="mt-3 text-sm text-pd-muted">{t("new.noneYet")}</p>
           ) : (
             <div className="mt-4">
               {pairs && (
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-sm text-zinc-500">{t("new.teamsHint")}</p>
-                  <button type="button" onClick={shuffleTeams} className="min-h-10 shrink-0 rounded-lg bg-zinc-800 px-3 text-sm font-semibold">
+                  <p className="text-sm text-pd-muted">{t("new.teamsHint")}</p>
+                  <button type="button" onClick={shuffleTeams} className="min-h-10 shrink-0 rounded-lg bg-pd-sunken px-3 text-sm font-semibold">
                     🔀 {t("new.shuffleTeams")}
                   </button>
                 </div>
               )}
-              <ol className="divide-y divide-zinc-900 overflow-hidden rounded-2xl border border-zinc-800">
+              <ol className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
                 {players.map((p, i) => (
                   <li
                     key={p}
                     className={`flex min-h-12 items-center gap-3 pl-4 ${
-                      pairs && Math.floor(i / 2) % 2 === 1 ? "bg-zinc-900/70" : "bg-zinc-900/30"
+                      pairs && Math.floor(i / 2) % 2 === 1 ? "bg-pd-card" : "bg-pd-card"
                     }`}
                   >
-                    <span className="w-14 shrink-0 text-sm tabular-nums text-zinc-500">
+                    <span className="w-14 shrink-0 text-sm tabular-nums text-pd-muted">
                       {pairs ? (i % 2 === 0 ? t("new.team", { n: i / 2 + 1 }) : "") : i + 1}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-base">{p}</span>
@@ -335,7 +335,7 @@ export function NewTournament() {
                       type="button"
                       onClick={() => toggle(p)}
                       aria-label={t("new.remove", { name: p })}
-                      className="flex h-12 w-12 items-center justify-center text-xl text-zinc-500 active:text-red-400"
+                      className="flex h-12 w-12 items-center justify-center text-xl text-pd-muted active:text-pd-danger"
                     >
                       ×
                     </button>
@@ -372,16 +372,16 @@ export function NewTournament() {
                     aria-checked={on}
                     onClick={() => setShape(s)}
                     className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left ${
-                      on ? "border-lime-300 bg-lime-300/10" : "border-zinc-800 bg-zinc-900/60"
+                      on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
                     }`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-base font-bold ${on ? "text-lime-300" : ""}`}>{split}</span>
-                      <span className="mt-0.5 block text-sm leading-snug text-zinc-400">{through}</span>
+                      <span className={`block text-base font-bold ${on ? "text-pd-accent" : ""}`}>{split}</span>
+                      <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{through}</span>
                     </span>
                     <span
                       className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${
-                        on ? "bg-lime-300 text-zinc-950" : "bg-zinc-800 text-zinc-300"
+                        on ? "bg-pd-ink text-pd-on-ink" : "bg-pd-sunken text-pd-ink2"
                       }`}
                     >
                       {t(koKey(s.groups * s.qualifiers))}
@@ -395,7 +395,7 @@ export function NewTournament() {
 
         {n >= LIMITS.minPlayers && (
           <>
-            <div className="mb-6 grid grid-cols-1 gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:grid-cols-2">
+            <div className="mb-6 grid grid-cols-1 gap-4 rounded-2xl border border-pd-line bg-pd-card p-4 sm:grid-cols-2">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-base font-semibold">{t("new.courts")}</span>
                 <Stepper
@@ -415,18 +415,18 @@ export function NewTournament() {
                   <Stepper label={t("new.rounds")} value={rounds} min={1} max={LIMITS.maxRounds} onChange={setRounds} />
                 </div>
               )}
-              {summary && <p className="text-sm leading-snug text-zinc-400 sm:col-span-2">{summary}</p>}
+              {summary && <p className="text-sm leading-snug text-pd-muted sm:col-span-2">{summary}</p>}
             </div>
 
             <Section title={t("new.scoring")}>
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-zinc-900 p-1">
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-pd-sunken p-1">
                 {(["points", "games"] as const).map((k) => (
                   <button
                     key={k}
                     type="button"
                     onClick={() => setScoring(k)}
                     aria-pressed={scoring === k}
-                    className={`min-h-11 rounded-lg font-semibold ${scoring === k ? "bg-zinc-700 text-white" : "text-zinc-400"}`}
+                    className={`min-h-11 rounded-lg font-semibold ${scoring === k ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
                   >
                     {t(k === "points" ? "new.points" : "new.games")}
                   </button>
@@ -442,7 +442,7 @@ export function NewTournament() {
                         onClick={() => setTotal(v)}
                         aria-pressed={total === v}
                         className={`min-h-11 min-w-14 rounded-xl border text-lg font-bold tabular-nums ${
-                          total === v ? "border-lime-300 bg-lime-300 text-zinc-950" : "border-zinc-700 text-zinc-300"
+                          total === v ? "border-pd-accent bg-pd-ink text-pd-on-ink" : "border-pd-line-strong text-pd-ink2"
                         }`}
                       >
                         {v}
@@ -458,10 +458,10 @@ export function NewTournament() {
                       />
                     </div>
                   </div>
-                  <p className="mt-2 text-sm text-zinc-500">{t("new.pointsDesc", { n: total })}</p>
+                  <p className="mt-2 text-sm text-pd-muted">{t("new.pointsDesc", { n: total })}</p>
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-zinc-500">{t("new.gamesDesc")}</p>
+                <p className="mt-2 text-sm text-pd-muted">{t("new.gamesDesc")}</p>
               )}
             </Section>
 
@@ -479,17 +479,17 @@ export function NewTournament() {
         )}
 
         {error && (
-          <p role="alert" className="mb-3 rounded-xl bg-red-500/10 px-4 py-3 text-red-300">
+          <p role="alert" className="mb-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
             {error}
           </p>
         )}
 
-        <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-zinc-950 via-zinc-950 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-pd-page via-pd-page to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
           <button
             type="button"
             onClick={create}
             disabled={!!blocker || saving}
-            className="min-h-14 w-full rounded-2xl bg-lime-300 text-lg font-bold text-zinc-950 active:bg-lime-400 disabled:bg-zinc-800 disabled:text-zinc-500"
+            className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
           >
             {saving ? t("new.creating") : blocker || t("new.create")}
           </button>

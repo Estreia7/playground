@@ -10,6 +10,24 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Padel app roles. Values live on .pd in padel/padel.css. */
+  --color-pd-page: var(--pd-page);
+  --color-pd-card: var(--pd-card);
+  --color-pd-sunken: var(--pd-sunken);
+  --color-pd-line: var(--pd-line);
+  --color-pd-line-strong: var(--pd-line-strong);
+  --color-pd-ink: var(--pd-ink);
+  --color-pd-ink-press: var(--pd-ink-press);
+  --color-pd-ink2: var(--pd-ink2);
+  --color-pd-muted: var(--pd-muted);
+  --color-pd-faint: var(--pd-faint);
+  --color-pd-on-ink: var(--pd-on-ink);
+  --color-pd-accent: var(--pd-accent);
+  --color-pd-accent-soft: var(--pd-accent-soft);
+  --color-pd-danger: var(--pd-danger);
+  --color-pd-warn: var(--pd-warn);
+  --color-pd-good: var(--pd-good);
 }
 
 @media (prefers-color-scheme: dark) {

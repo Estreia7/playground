@@ -68,7 +68,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1823",
+  themeColor: "#f3f4f8",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -76,7 +76,7 @@ export const viewport: Viewport = {
 
 export default function PadelLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`pd ${liveFont.variable} min-h-dvh bg-zinc-950 text-zinc-100 [-webkit-tap-highlight-color:transparent]`}>
+    <div className={`pd ${liveFont.variable} min-h-dvh bg-pd-page text-pd-ink [-webkit-tap-highlight-color:transparent]`}>
       <PadelProvider>{children}</PadelProvider>
     </div>
   );

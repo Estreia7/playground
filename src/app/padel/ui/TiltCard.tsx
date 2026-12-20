@@ -42,7 +42,7 @@ export function TiltCard({
   children,
   href,
   className = "",
-  faceClassName = "bg-zinc-900",
+  faceClassName = "bg-pd-card",
   backdrop,
   max = 9,
   lift = 1.015,
@@ -131,7 +131,7 @@ export function TiltCard({
       {href ? (
         <Link
           href={href}
-          className="block rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
+          className="block rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pd-accent"
           aria-label={ariaLabel}
         >
           {surface}
@@ -140,7 +140,7 @@ export function TiltCard({
         <button
           type="button"
           onClick={onClick}
-          className="block w-full rounded-[inherit] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
+          className="block w-full rounded-[inherit] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pd-accent"
           aria-label={ariaLabel}
         >
           {surface}

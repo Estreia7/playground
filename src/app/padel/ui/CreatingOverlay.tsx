@@ -94,12 +94,12 @@ export function CreatingOverlay({ names, subtitle, ready, onDone }: Props) {
       className="fixed inset-0 z-50 flex flex-col items-center justify-center px-8 text-center"
       style={{
         background:
-          "radial-gradient(120% 80% at 50% 0%, #12283a 0%, #0b1823 55%, #070f16 100%)",
+          "radial-gradient(120% 80% at 50% 0%, #ffffff 0%, #f3f4f8 55%, #e9ecf3 100%)",
         paddingTop: "env(safe-area-inset-top)",
         paddingBottom: "env(safe-area-inset-bottom)",
       }}
     >
-      <p className="mb-8 text-sm font-medium text-zinc-400">{subtitle}</p>
+      <p className="mb-8 text-sm font-medium text-pd-muted">{subtitle}</p>
 
       <div className="relative mb-8 flex h-28 w-28 items-center justify-center">
         <svg viewBox="0 0 112 112" className="pd-orbit absolute inset-0 h-full w-full" aria-hidden="true">
@@ -108,7 +108,7 @@ export function CreatingOverlay({ names, subtitle, ready, onDone }: Props) {
             cy="56"
             r="53"
             fill="none"
-            stroke="#cbed09"
+            stroke="#3563e9"
             strokeOpacity="0.35"
             strokeWidth="1.5"
             strokeDasharray="2 9"
@@ -116,22 +116,22 @@ export function CreatingOverlay({ names, subtitle, ready, onDone }: Props) {
           />
         </svg>
         {/* The library ships two fixed sizes rather than a scale, so the wrapper
-            does the enlarging. Dots on a dark ground stay clean at 1.5x. */}
+            does the enlarging. Dots stay clean at 1.5x. */}
         <div style={{ transform: "scale(1.5)" }}>
-          <ThinkingOrb state={state} size={64} theme="dark" aria-label={t("creating.aria")} />
+          <ThinkingOrb state={state} size={64} theme="light" aria-label={t("creating.aria")} />
         </div>
       </div>
 
       {/* One line at a time. The key restarts the entrance on each new joke. */}
       <div className="flex min-h-[7.5rem] max-w-xs items-start justify-center" role="status" aria-live="polite">
-        <p key={index} className="pd-phrase text-balance text-[1.35rem] font-semibold leading-snug text-zinc-50">
+        <p key={index} className="pd-phrase text-balance text-[1.35rem] font-semibold leading-snug text-pd-ink">
           <Highlighted text={lines[index]} names={names} />
         </p>
       </div>
 
-      <div className="mt-6 h-1 w-44 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+      <div className="mt-6 h-1 w-44 overflow-hidden rounded-full bg-pd-ink/[0.07]" aria-hidden="true">
         <div
-          className="pd-fill h-full rounded-full bg-lime-300"
+          className="pd-fill h-full rounded-full bg-pd-accent"
           style={{ ["--pd-fill-ms" as string]: MIN_WAIT_MS + "ms" }}
         />
       </div>
@@ -139,7 +139,7 @@ export function CreatingOverlay({ names, subtitle, ready, onDone }: Props) {
       <button
         type="button"
         onClick={() => setSkipped(true)}
-        className={`mt-8 min-h-11 rounded-xl px-5 text-sm font-semibold text-zinc-400 transition-opacity duration-300 active:bg-white/5 ${
+        className={`mt-8 min-h-11 rounded-xl px-5 text-sm font-semibold text-pd-muted transition-opacity duration-300 active:bg-pd-ink/5 ${
           canSkip ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         tabIndex={canSkip ? 0 : -1}
@@ -164,7 +164,7 @@ function Highlighted({ text, names }: { text: string; names: string[] }) {
     <>
       {parts.map((part, i) =>
         cleaned.includes(part) ? (
-          <span key={i} className="text-lime-300">
+          <span key={i} className="text-pd-accent">
             {part}
           </span>
         ) : (

@@ -65,14 +65,14 @@ export function StatsView() {
 
   return (
     <>
-      <TopBar title={t("stats.title")} icon={<IconBars size={22} className="text-lime-300" />} right={<LangToggle />} />
+      <TopBar title={t("stats.title")} icon={<IconBars size={22} className="text-pd-accent" />} right={<LangToggle />} />
       <Page>
         {!club ? (
           <Loading />
         ) : eligible.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-center">
             <EmptyArt kind="bars" />
-            <p className="mt-2 max-w-xs text-zinc-500">{t("stats.empty")}</p>
+            <p className="mt-2 max-w-xs text-pd-muted">{t("stats.empty")}</p>
           </div>
         ) : !stats ? (
           <Picker
@@ -109,7 +109,7 @@ function Picker({
   return (
     <>
       <h2 className="mb-1 text-lg font-bold">{t("stats.pick")}</h2>
-      <p className="mb-4 text-sm text-zinc-500">{t("stats.scope")}</p>
+      <p className="mb-4 text-sm text-pd-muted">{t("stats.scope")}</p>
 
       {/* The search box only earns its place once the list is long enough to
           scroll past a thumb. */}
@@ -120,23 +120,23 @@ function Picker({
           onChange={(e) => onQuery(e.target.value)}
           placeholder={t("stats.search")}
           aria-label={t("stats.search")}
-          className="mb-4 h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 text-base outline-none placeholder:text-zinc-600 focus:border-lime-300"
+          className="mb-4 h-12 w-full rounded-xl border border-pd-line bg-pd-card px-4 text-base outline-none placeholder:text-pd-faint focus:border-pd-accent"
         />
       )}
 
       {players.length === 0 ? (
-        <p className="py-10 text-center text-zinc-500">{t("stats.noMatch")}</p>
+        <p className="py-10 text-center text-pd-muted">{t("stats.noMatch")}</p>
       ) : (
-        <ul className="overflow-hidden rounded-2xl border border-zinc-800 divide-y divide-zinc-900">
+        <ul className="overflow-hidden rounded-2xl border border-pd-line divide-y divide-pd-line bg-pd-card">
           {players.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => onPick(p.id)}
-                className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-base font-semibold active:bg-zinc-900"
+                className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-base font-semibold active:bg-pd-sunken"
               >
                 <span className="truncate">{p.name}</span>
-                <span aria-hidden className="text-zinc-600">
+                <span aria-hidden className="text-pd-faint">
                   ›
                 </span>
               </button>
@@ -159,19 +159,19 @@ function PlayerReport({ stats, onBack }: { stats: PlayerStats; onBack: () => voi
       <div className="mb-5 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-2xl font-bold tracking-tight">{name}</h2>
-          <p className="text-sm text-zinc-500">{t("stats.scope")}</p>
+          <p className="text-sm text-pd-muted">{t("stats.scope")}</p>
         </div>
         <button
           type="button"
           onClick={onBack}
-          className="min-h-11 shrink-0 rounded-xl bg-zinc-800 px-4 text-sm font-semibold active:bg-zinc-700"
+          className="min-h-11 shrink-0 rounded-xl bg-pd-sunken px-4 text-sm font-semibold active:bg-pd-line-strong"
         >
           {t("stats.change")}
         </button>
       </div>
 
       {played === 0 ? (
-        <p className="py-12 text-center text-zinc-500">{t("stats.noMatches", { name })}</p>
+        <p className="py-12 text-center text-pd-muted">{t("stats.noMatches", { name })}</p>
       ) : (
         <>
           <Headline stats={stats} />
@@ -238,13 +238,13 @@ function Headline({ stats }: { stats: PlayerStats }) {
       <div className="col-span-2">
         <ChartCard title={t("stats.c.results")}>
           <ResultsBar won={total.won} drawn={total.drawn} lost={total.lost} />
-          <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-zinc-800 pt-3 text-sm">
-            <span className="text-zinc-400">{t("stats.pointsPerGame")}</span>
-            <span className="font-semibold tabular-nums text-zinc-100">
+          <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-pd-line pt-3 text-sm">
+            <span className="text-pd-muted">{t("stats.pointsPerGame")}</span>
+            <span className="font-semibold tabular-nums text-pd-ink">
               {stats.pointsForPerMatch.toFixed(1)}
-              <span className="text-zinc-500"> / </span>
+              <span className="text-pd-muted"> / </span>
               {stats.pointsAgainstPerMatch.toFixed(1)}
-              <span className="ml-2 text-xs font-normal text-zinc-400">
+              <span className="ml-2 text-xs font-normal text-pd-muted">
                 ({diff > 0 ? "+" : ""}
                 {diff})
               </span>
@@ -270,18 +270,18 @@ function Tile({
   tone?: "plain" | "good" | "bad";
 }) {
   const colour =
-    tone === "good" ? "text-lime-300" : tone === "bad" ? "text-red-300" : "text-zinc-100";
+    tone === "good" ? "text-pd-accent" : tone === "bad" ? "text-pd-danger" : "text-pd-ink";
   return (
     <TiltCard
       className="rounded-2xl"
-      faceClassName="rounded-2xl border border-zinc-800 bg-zinc-900/50"
+      faceClassName="rounded-2xl border border-pd-line bg-pd-card"
       max={7}
       lift={1.02}
     >
       <span className="block px-4 py-3">
-        <span className="pd-z1 block text-xs font-semibold uppercase tracking-wider text-zinc-500">{label}</span>
+        <span className="pd-z1 block text-xs font-semibold uppercase tracking-wider text-pd-muted">{label}</span>
         <span className={`pd-z2 mt-0.5 block text-3xl font-bold tabular-nums ${colour}`}>{value}</span>
-        {foot && <span className="pd-z1 mt-0.5 block truncate text-xs tabular-nums text-zinc-500">{foot}</span>}
+        {foot && <span className="pd-z1 mt-0.5 block truncate text-xs tabular-nums text-pd-muted">{foot}</span>}
       </span>
     </TiltCard>
   );
@@ -359,7 +359,7 @@ function Mark({
   return (
     <TiltCard
       className="rounded-2xl"
-      faceClassName="rounded-2xl border border-zinc-800 bg-zinc-900/40"
+      faceClassName="rounded-2xl border border-pd-line bg-pd-card"
       max={5}
       lift={1.01}
     >
@@ -370,31 +370,31 @@ function Mark({
         <span
           aria-hidden
           className={`pd-z2 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${
-            good ? "bg-lime-300/10 text-lime-300" : "bg-red-400/10 text-red-300"
+            good ? "bg-pd-accent/10 text-pd-accent" : "bg-pd-danger/10 text-pd-danger"
           }`}
         >
           {icon}
         </span>
 
         <span className="pd-z1 block min-w-0 flex-1">
-          <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-400">{label}</span>
+          <span className="block text-xs font-semibold uppercase tracking-wider text-pd-muted">{label}</span>
           <span className="block truncate text-lg font-bold leading-tight">{nameOf(highlight.playerId)}</span>
           <span className="mt-1.5 flex items-center gap-2.5">
             {/* The last five is enough to show the trend, and it leaves the words
                 beside it room to stay on one line. */}
             <ResultStrip results={results} max={5} size="md" />
-            <span className="whitespace-nowrap text-sm tabular-nums text-zinc-400">
+            <span className="whitespace-nowrap text-sm tabular-nums text-pd-muted">
               {t("stats.c.matchesOf", { won: highlight.won, played: highlight.played })}
             </span>
           </span>
           {thin && (
-            <span className="mt-1 block text-xs text-amber-300/80">
+            <span className="mt-1 block text-xs text-pd-warn/80">
               {t("stats.smallSample", { n: highlight.played })}
             </span>
           )}
         </span>
 
-        <span className="pd-z2 shrink-0 text-2xl font-bold tabular-nums text-zinc-50">{rate}%</span>
+        <span className="pd-z2 shrink-0 text-2xl font-bold tabular-nums text-pd-ink">{rate}%</span>
       </span>
     </TiltCard>
   );
@@ -416,7 +416,7 @@ function FormSection({ stats }: { stats: PlayerStats }) {
 
   return (
     <Section title={t("stats.form")} aside={streakText}>
-      <div className="mb-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-4 py-3">
+      <div className="mb-4 rounded-2xl border border-pd-line bg-pd-card px-4 py-3">
         {/* Newest on the left, which is how a form guide is read. Letters, not
             only colours. */}
         <div className="flex flex-wrap gap-1.5">
@@ -426,10 +426,10 @@ function FormSection({ stats }: { stats: PlayerStats }) {
               title={result}
               className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold ${
                 result === "W"
-                  ? "bg-lime-300 text-zinc-950"
+                  ? "bg-pd-ink text-pd-on-ink"
                   : result === "L"
-                    ? "bg-red-400/20 text-red-300"
-                    : "bg-zinc-800 text-zinc-400"
+                    ? "bg-pd-danger/20 text-pd-danger"
+                    : "bg-pd-sunken text-pd-muted"
               }`}
             >
               {result}
@@ -438,12 +438,12 @@ function FormSection({ stats }: { stats: PlayerStats }) {
         </div>
         <dl className="mt-3 flex gap-6 text-sm">
           <div>
-            <dt className="text-zinc-400">{t("stats.bestRun")}</dt>
-            <dd className="font-semibold tabular-nums text-lime-300">{stats.longestWinStreak}</dd>
+            <dt className="text-pd-muted">{t("stats.bestRun")}</dt>
+            <dd className="font-semibold tabular-nums text-pd-accent">{stats.longestWinStreak}</dd>
           </div>
           <div>
-            <dt className="text-zinc-400">{t("stats.worstRun")}</dt>
-            <dd className="font-semibold tabular-nums text-red-300">{stats.longestLossStreak}</dd>
+            <dt className="text-pd-muted">{t("stats.worstRun")}</dt>
+            <dd className="font-semibold tabular-nums text-pd-danger">{stats.longestLossStreak}</dd>
           </div>
         </dl>
       </div>
@@ -582,7 +582,7 @@ function History({ stats }: { stats: PlayerStats }) {
         {stats.history.map((line) => (
           <li
             key={line.tournamentId}
-            className="flex items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 px-4 py-3"
+            className="flex items-center gap-3 rounded-2xl border border-pd-line bg-pd-card px-4 py-3"
           >
             <span className="flex w-8 shrink-0 justify-center">
               <Place place={line.place} size={28} />
@@ -591,7 +591,7 @@ function History({ stats }: { stats: PlayerStats }) {
               <div className="truncate font-semibold leading-tight">
                 {line.name || t(("format." + line.format) as Parameters<typeof t>[0])}
               </div>
-              <div className="text-sm tabular-nums text-zinc-500">
+              <div className="text-sm tabular-nums text-pd-muted">
                 {t("stats.place", { place: line.place, field: line.field })}
                 {line.played > 0 && (
                   <>

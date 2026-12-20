@@ -22,10 +22,13 @@ export const dynamic = "force-dynamic";
    name too long for its space is cut with an ellipsis rather than wrapped,
    because a wrapped line would push the rows below it out of the image. */
 
-const NAVY = "#0b1823";
-const SURFACE = "#12283a";
-const BALL = "#cbed09";
-const MUTED = "#9fb0bf";
+// The light padel palette (padel/padel.css): white cards on a cool grey page,
+// near-black ink, one blue for what matters. The logo tile keeps its own tint.
+const PAGE = "#f3f4f8";
+const INK = "#16181d";
+const ACCENT = "#3563e9";
+const MUTED = "#676d7c";
+const LINE = "#e6e8ee";
 const TILE = "#f3f8e2";
 
 /* The card, from the outside in. These add up to the page width, which is what
@@ -144,8 +147,8 @@ function Sheet({ tournament, page, assets, t, nameOf }: SheetProps) {
         display: "flex",
         flexDirection: "column",
         padding: `0 ${PAD}px`,
-        background: `linear-gradient(180deg, ${SURFACE} 0%, ${NAVY} 38%, #08121b 100%)`,
-        color: "#ffffff",
+        background: `linear-gradient(180deg, #e8eefd 0%, ${PAGE} 30%, ${PAGE} 100%)`,
+        color: INK,
         fontFamily: "Geist",
       }}
     >
@@ -237,7 +240,7 @@ function SlimHeader({ logo, title, label }: { logo: string; title: string; label
       >
         {title}
       </div>
-      <div style={{ marginLeft: "auto", fontSize: 34, fontWeight: 800, color: BALL }}>{label}</div>
+      <div style={{ marginLeft: "auto", fontSize: 34, fontWeight: 800, color: ACCENT }}>{label}</div>
     </div>
   );
 }
@@ -252,10 +255,10 @@ function Round({ block, t, nameOf }: { block: RoundBlock; t: T; nameOf: (id: str
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       <div style={{ height: SIZE.roundHeading, display: "flex", alignItems: "center", gap: 20 }}>
-        <div style={{ fontSize: 44, fontWeight: 800, color: BALL, letterSpacing: -0.5 }}>
+        <div style={{ fontSize: 44, fontWeight: 800, color: INK, letterSpacing: -0.5 }}>
           {heading}
         </div>
-        <div style={{ flex: 1, height: 2, background: "rgba(203,237,9,0.2)" }} />
+        <div style={{ flex: 1, height: 2, background: LINE }} />
         {showByes && (
           <div
             style={{
@@ -294,8 +297,8 @@ function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string)
         gap: GAP,
         padding: `0 ${CARD_PAD}px`,
         borderRadius: 28,
-        background: "rgba(255,255,255,0.055)",
-        border: "2px solid rgba(203,237,9,0.16)",
+        background: "#ffffff",
+        border: `2px solid ${LINE}`,
       }}
     >
       <div
@@ -303,8 +306,8 @@ function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string)
           width: PILL,
           height: 60,
           borderRadius: 18,
-          background: BALL,
-          color: NAVY,
+          background: INK,
+          color: "#ffffff",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -323,7 +326,7 @@ function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string)
             display: "flex",
             fontSize: scored ? 38 : 30,
             fontWeight: scored ? 800 : 600,
-            color: scored ? BALL : "#6f8598",
+            color: scored ? ACCENT : "#a1a6b3",
             whiteSpace: "nowrap",
           }}
         >
@@ -370,15 +373,15 @@ function Footer({ number, total }: { number: number; total: number }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        borderTop: "2px solid rgba(255,255,255,0.08)",
+        borderTop: `2px solid ${LINE}`,
         fontSize: 30,
         fontWeight: 600,
         color: MUTED,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 18, height: 18, borderRadius: 9, background: BALL }} />
-        <div style={{ color: "#ffffff", fontWeight: 800 }}>Bora Padel</div>
+        <div style={{ width: 18, height: 18, borderRadius: 9, background: ACCENT }} />
+        <div style={{ color: INK, fontWeight: 800 }}>Bora Padel</div>
       </div>
       {total > 1 ? <div>{`${number}/${total}`}</div> : <div />}
     </div>

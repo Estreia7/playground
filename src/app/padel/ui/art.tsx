@@ -14,6 +14,10 @@ import { useEffect, useRef } from "react";
 const BALL = "#cbed09";
 const TILE = "#f3f8e2";
 const NAVY = "#0b1823";
+/* The light workspace the drawings sit on (see padel.css). */
+const ACCENT = "#3563e9";
+const LINE = "#c3c8d2";
+const MUTED = "#9ea3b0";
 
 type IconProps = { size?: number; className?: string };
 
@@ -268,7 +272,7 @@ export function LogoTile({
         height: size,
         borderRadius: Math.round(size * 0.26),
         background: TILE,
-        boxShadow: "0 1px 0 rgba(255,255,255,0.5) inset, 0 6px 14px -6px rgba(0,0,0,0.7)",
+        boxShadow: "0 0 0 1px rgba(22,24,29,0.06), 0 4px 10px -4px rgba(22,24,29,0.18)",
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -372,11 +376,11 @@ function Racket({ x, side }: { x: number; side: "l" | "r" }) {
     <g transform={`translate(${x} 118)`}>
       <g className={side === "l" ? "pd-racket-l" : "pd-racket-r"}>
         {/* grip, throat, head, and the drilled holes of a padel racket */}
-        <rect x="-2.4" y="-15" width="4.8" height="15" rx="2.2" fill={NAVY} stroke="#e4e4e7" strokeWidth="1.2" />
+        <rect x="-2.4" y="-15" width="4.8" height="15" rx="2.2" fill={NAVY} stroke={LINE} strokeWidth="1.2" />
         <path
           d="M0 -14C-12.5 -18-12.5 -45 0 -49c12.5 4 12.5 31 0 35Z"
           fill={TILE}
-          stroke="#e4e4e7"
+          stroke={LINE}
           strokeWidth="1.2"
         />
         <g fill={NAVY} opacity="0.75">
@@ -406,17 +410,17 @@ export function CourtBackdrop({ className = "" }: { className?: string }) {
       <svg viewBox="0 0 360 150" className={LAYER}>
         <defs>
           <linearGradient id="pd-floor" x1="0" y1="118" x2="0" y2="150" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#1c4a63" />
-            <stop offset="1" stopColor={NAVY} />
+            <stop offset="0" stopColor="#e4ebfc" />
+            <stop offset="1" stopColor="#f7f9fe" />
           </linearGradient>
         </defs>
         <rect y="118" width="360" height="32" fill="url(#pd-floor)" />
-        <path d="M0 118.5h360" stroke={BALL} strokeOpacity="0.55" strokeWidth="1.2" />
-        <path d="M100 118v7M260 118v7" stroke="#e4e4e7" strokeOpacity="0.5" strokeWidth="1.4" />
-        <rect x="3" y="40" width="9" height="78" rx="2" fill={BALL} fillOpacity="0.07" stroke={BALL} strokeOpacity="0.35" />
-        <rect x="348" y="40" width="9" height="78" rx="2" fill={BALL} fillOpacity="0.07" stroke={BALL} strokeOpacity="0.35" />
-        <path d="M5 46l5 8M5 60l5 8" stroke="#fff" strokeOpacity="0.22" strokeWidth="1.2" />
-        <path d="M350 46l5 8M350 60l5 8" stroke="#fff" strokeOpacity="0.22" strokeWidth="1.2" />
+        <path d="M0 118.5h360" stroke={ACCENT} strokeOpacity="0.45" strokeWidth="1.2" />
+        <path d="M100 118v7M260 118v7" stroke={ACCENT} strokeOpacity="0.35" strokeWidth="1.4" />
+        <rect x="3" y="40" width="9" height="78" rx="2" fill={ACCENT} fillOpacity="0.05" stroke={ACCENT} strokeOpacity="0.3" />
+        <rect x="348" y="40" width="9" height="78" rx="2" fill={ACCENT} fillOpacity="0.05" stroke={ACCENT} strokeOpacity="0.3" />
+        <path d="M5 46l5 8M5 60l5 8" stroke={ACCENT} strokeOpacity="0.25" strokeWidth="1.2" />
+        <path d="M350 46l5 8M350 60l5 8" stroke={ACCENT} strokeOpacity="0.25" strokeWidth="1.2" />
       </svg>
     </div>
   );
@@ -440,11 +444,11 @@ export function CourtAction({ className = "" }: { className?: string }) {
     >
       <svg viewBox="0 0 360 150" className={`${LAYER} pd-z1`} aria-hidden="true">
         {/* the net seen edge-on: post, mesh, tape */}
-        <rect x="178.6" y="84" width="2.8" height="34" fill="#e4e4e7" />
-        <g stroke="#e4e4e7" strokeOpacity="0.35" strokeWidth="0.8">
+        <rect x="178.6" y="84" width="2.8" height="34" fill={MUTED} />
+        <g stroke={MUTED} strokeOpacity="0.5" strokeWidth="0.8">
           <path d="M176 92h8M176 100h8M176 108h8M176 116h8" />
         </g>
-        <rect x="176" y="83" width="8" height="3" rx="1" fill="#fff" />
+        <rect x="176" y="83" width="8" height="3" rx="1" fill={LINE} />
         <Racket x={60} side="l" />
         <g transform="translate(360 0) scale(-1 1)">
           <Racket x={60} side="r" />
@@ -483,23 +487,23 @@ export function EmptyArt({ kind, className = "" }: { kind: Kind; className?: str
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <ellipse cx="80" cy="98" rx="46" ry="6" fill="#000" opacity="0.35" />
+      <ellipse cx="80" cy="98" rx="46" ry="6" fill={NAVY} opacity="0.07" />
       {kind === "court" && (
-        <g stroke="#52525b" strokeWidth="2">
-          <path d="M28 88 46 42h68l18 46Z" fill="#12283a" />
-          <path d="M80 42v46M37 65h86" strokeWidth="1.5" stroke="#71717a" />
-          <path d="M46 42h68" stroke="#e4e4e7" />
+        <g stroke={LINE} strokeWidth="2">
+          <path d="M28 88 46 42h68l18 46Z" fill="#ffffff" />
+          <path d="M80 42v46M37 65h86" strokeWidth="1.5" stroke="#dde1e8" />
+          <path d="M46 42h68" stroke={MUTED} />
         </g>
       )}
       {kind === "trophy" && (
-        <g stroke="#a1a1aa" strokeWidth="2.2">
-          <path d="M60 22h40v24a20 20 0 0 1-40 0V22Z" fill="#12283a" />
+        <g stroke={MUTED} strokeWidth="2.2">
+          <path d="M60 22h40v24a20 20 0 0 1-40 0V22Z" fill="#ffffff" />
           <path d="M60 30H46a6 6 0 0 0-6 6c0 10 8 17 18 17h2M100 30h14a6 6 0 0 1 6 6c0 10-8 17-18 17h-2" />
           <path d="M80 66v16M64 90h32M68 82h24" />
         </g>
       )}
       {kind === "bars" && (
-        <g stroke="#52525b" strokeWidth="2" fill="#12283a">
+        <g stroke={LINE} strokeWidth="2" fill="#ffffff">
           <rect x="42" y="62" width="22" height="30" rx="3" />
           <rect x="69" y="40" width="22" height="52" rx="3" />
           <rect x="96" y="54" width="22" height="38" rx="3" />
