@@ -8,7 +8,17 @@ import { VENUES, type VenueId } from "../core/types.ts";
 /* Where to play: every club in view, one tap to choose. Real radio buttons
    underneath, so the arrow keys work. */
 
-export function VenuePicker({ value, onChange }: { value: VenueId | undefined; onChange: (v: VenueId) => void }) {
+export function VenuePicker({
+  value,
+  onChange,
+  onPicked,
+}: {
+  value: VenueId | undefined;
+  onChange: (v: VenueId) => void;
+  /** Chosen with a tap, for moving on. Not called for the arrow keys, which
+      select every option they pass over. */
+  onPicked?: (v: VenueId) => void;
+}) {
   const { t } = usePadel();
   const name = useId();
   return (
@@ -18,6 +28,8 @@ export function VenuePicker({ value, onChange }: { value: VenueId | undefined; o
         return (
           <label
             key={v.id}
+            // A tap lands on the label; the arrow keys click the input itself.
+            onClick={(e) => !(e.target instanceof HTMLInputElement) && onPicked?.(v.id)}
             className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-pd-accent ${
               on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
             }`}

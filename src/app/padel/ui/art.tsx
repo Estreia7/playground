@@ -165,6 +165,14 @@ export function IconClose(p: IconProps) {
   );
 }
 
+export function IconChevron(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M6 9l6 6 6-6" />
+    </Icon>
+  );
+}
+
 export function IconCheck(p: IconProps) {
   return (
     <Icon {...p}>

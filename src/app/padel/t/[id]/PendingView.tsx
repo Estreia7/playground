@@ -114,8 +114,14 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             type="button"
             disabled={busy}
             onClick={() => run({ type: "setConfirmed", tournamentId: x.id, playerId: id, on: !yes })}
-            className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold text-pd-muted active:bg-pd-sunken"
+            aria-label={t(yes ? "invite.unmarkAria" : "invite.markAria", { name: p.name })}
+            className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl text-sm font-semibold disabled:opacity-60 ${
+              yes
+                ? "px-2 text-pd-muted active:bg-pd-sunken"
+                : "border border-pd-accent/40 bg-pd-accent-soft px-3.5 text-pd-accent active:brightness-95"
+            }`}
           >
+            {!yes && <IconCheck size={16} />}
             {yes ? t("invite.unmark") : t("invite.mark")}
           </button>
         </div>

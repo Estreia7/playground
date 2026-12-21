@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { usePadel } from "./PadelProvider";
 
 /* A bottom sheet: rises from the thumb's end of the screen, closes on Escape
    or a tap on the dimmed page behind it, and holds the page still while open.
    Clicks inside stop here, so a sheet opened from a tappable row does not also
    toggle that row. Focus moves into the sheet when it opens (unless something
-   inside already took it) and goes back to where it was when it closes. */
+   inside already took it) and goes back to where it was when it closes.
+
+   It is drawn at the top of the app, not where it is written: inside a sticky
+   card it would be stuck in that card's layer, under whatever comes later. */
 
 export function Sheet({
   title,
@@ -44,7 +48,7 @@ export function Sheet({
     };
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center lg:items-center"
       role="dialog"
@@ -66,6 +70,8 @@ export function Sheet({
         </h2>
         {children}
       </div>
-    </div>
+    </div>,
+    // The colours are set on .pd, so it stays within it.
+    document.querySelector(".pd") ?? document.body,
   );
 }

@@ -1126,3 +1126,16 @@
   transform: translateY(5px);
   background: var(--pd-line-strong);
 }
+
+/* The steps of the new-tournament form. The time is STEP_MS in NewTournament. */
+@media (prefers-reduced-motion: no-preference) {
+  .pd-step-body {
+    transition: grid-template-rows 280ms var(--pd-ease);
+  }
+  .pd-step-chevron {
+    transition: transform 280ms var(--pd-ease);
+  }
+  .pd-step-progress {
+    transition: width 420ms var(--pd-ease);
+  }
+}
