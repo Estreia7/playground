@@ -37,6 +37,9 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
   const total = x.playerIds.length;
   const venue = venueName(x.venue);
   const pairs = isPairFormat(x.format);
+  // On desktop the short left column is centred against the invites. A long list
+  // would push it off the screen, so there it stays at the top.
+  const centred = total <= 6;
   const playerOf = (id: string) => club?.players.find((p) => p.id === id);
 
   const when = (iso: string) =>
@@ -158,8 +161,13 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
     <>
       <TopBar title={x.name} back="/padel" />
       <Page nav={false}>
-        <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
-          <div className="mb-6 overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
+        <div
+          className={`lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-10 ${centred ? "lg:grid-rows-[1fr_auto_auto_1fr]" : "lg:grid-rows-[0_auto_auto_1fr]"}`}
+        >
+          {/* lg:mt-7 is the height of the invites' heading, so the centring is on their card. */}
+          <div
+            className={`mb-6 overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5 lg:col-start-1 lg:row-start-2 ${centred ? "lg:mt-7" : ""}`}
+          >
             <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">{t("invite.phase")}</p>
             <p className="mt-1 text-sm text-pd-ink2">
               {t(`format.${x.format}`)} · {t("home.players", { n: total })}
@@ -184,7 +192,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             <p className="mt-3 text-sm leading-snug text-pd-ink2">{t("invite.autoDraw")}</p>
           </div>
 
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:-mb-6">
             <Section title={t("invite.send")} aside={t("invite.sendHint")}>
               {pairs ? (
                 <div className="space-y-3">
@@ -203,7 +211,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             </Section>
           </div>
 
-          <div className="lg:col-start-1 lg:row-start-2">
+          <div className="lg:col-start-1 lg:row-start-3">
             {error && (
               <p role="alert" className="mb-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
                 {error}
