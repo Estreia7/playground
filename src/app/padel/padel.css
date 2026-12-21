@@ -794,18 +794,13 @@
   color: color-mix(in srgb, var(--rc-ink) 68%, transparent);
 }
 .lv-rc__score {
-  background: linear-gradient(180deg, #ffffff 20%, #bcd6ff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 0.25em rgba(255, 255, 255, 0.35));
+  color: #fff;
+  text-shadow: 0 0 0.35em rgba(255, 255, 255, 0.35);
 }
 .lv-rc--4 .lv-rc__score,
 .lv-rc--5 .lv-rc__score {
-  background: linear-gradient(180deg, #1951fc, #03195b);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: none;
+  color: #1951fc;
+  text-shadow: none;
 }
 .lv-rc__lost {
   color: color-mix(in srgb, var(--rc-ink) 42%, transparent);
