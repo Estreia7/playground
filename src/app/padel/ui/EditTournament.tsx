@@ -4,7 +4,8 @@ import { useId, useState } from "react";
 import { errorText, usePadel } from "./PadelProvider";
 import { Sheet } from "./Sheet";
 import { When, WhenFields } from "./When";
-import { LIMITS, VENUES, type Tournament } from "../core/types.ts";
+import { VenuePicker } from "./VenuePicker";
+import { LIMITS, type Tournament } from "../core/types.ts";
 
 /* Changing a tournament that already exists: its name, club, day and hour.
    Players with a link are told on their page what changed. */
@@ -12,18 +13,18 @@ import { LIMITS, VENUES, type Tournament } from "../core/types.ts";
 function EditSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
   const { t, act } = usePadel();
   const [name, setName] = useState(x.name);
-  const [venue, setVenue] = useState<string>(x.venue ?? "");
+  const [venue, setVenue] = useState(x.venue);
   const [date, setDate] = useState(x.date ?? "");
   const [time, setTime] = useState(x.time ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const ids = { name: useId(), venue: useId() };
+  const nameId = useId();
 
   // Sends only what was touched, so an older tournament without a date can
   // still be renamed.
   const edits = {
     ...(name.trim() !== x.name && { name }),
-    ...(venue !== (x.venue ?? "") && { venue: venue as Tournament["venue"] }),
+    ...(venue !== x.venue && { venue }),
     ...(date !== (x.date ?? "") && { date }),
     ...(time !== (x.time ?? "") && { time }),
   };
@@ -44,25 +45,25 @@ function EditSheet({ tournament: x, onClose }: { tournament: Tournament; onClose
     "block min-h-12 w-full min-w-0 rounded-xl border border-pd-line bg-pd-card px-3 text-base text-pd-ink focus:border-pd-accent focus:outline-none";
   return (
     <Sheet title={t("edit.title")} onClose={onClose}>
-      <form onSubmit={save} className="space-y-4">
+      <form onSubmit={save} className="mt-3 space-y-4">
         <div>
-          <label htmlFor={ids.name} className={label}>
+          <label htmlFor={nameId} className={label}>
             {t("edit.name")}
           </label>
-          <input id={ids.name} value={name} maxLength={LIMITS.maxNameLength} onChange={(e) => setName(e.target.value)} autoComplete="off" className={field} />
+          <input
+            id={nameId}
+            value={name}
+            maxLength={LIMITS.maxNameLength}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="off"
+            className={field}
+          />
         </div>
         <div>
-          <label htmlFor={ids.venue} className={label}>
+          <p className={label} aria-hidden>
             {t("new.venue")}
-          </label>
-          <select id={ids.venue} value={venue} onChange={(e) => setVenue(e.target.value)} className={field}>
-            {!x.venue && <option value="">–</option>}
-            {VENUES.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+          </p>
+          <VenuePicker value={venue} onChange={setVenue} />
         </div>
         <WhenFields date={date} time={time} onDate={setDate} onTime={setTime} />
         {x.invites && x.status !== "finished" && <p className="text-sm leading-snug text-pd-muted">{t("edit.note")}</p>}

@@ -11,7 +11,7 @@ import { koKey } from "../ui/stage.ts";
 import { groupStageRounds, maxCourts, suggestedRounds, teamRounds } from "../core/schedule.ts";
 import { defaultShape, groupShapes, groupSizes, type GroupShape } from "../core/groups.ts";
 import { LIMITS, VENUES, isPairFormat, type Format, type VenueId } from "../core/types.ts";
-import { IconPin } from "../ui/art";
+import { VenuePicker } from "../ui/VenuePicker";
 import { WhenFields } from "../ui/When";
 
 const POINT_PRESETS = [16, 21, 24, 32];
@@ -237,23 +237,7 @@ export function NewTournament() {
             </Section>
 
             <Section title={t("new.venue")}>
-              <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" role="radiogroup" aria-label={t("new.venue")}>
-                {VENUES.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={venue === v.id}
-                    onClick={() => setVenue(v.id)}
-                    className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 text-left ${
-                      venue === v.id ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
-                    }`}
-                  >
-                    <IconPin size={20} className={venue === v.id ? "text-pd-accent" : "text-pd-muted"} />
-                    <span className={`text-base font-bold leading-tight ${venue === v.id ? "text-pd-accent" : ""}`}>{v.name}</span>
-                  </button>
-                ))}
-              </div>
+              <VenuePicker value={venue} onChange={setVenue} />
             </Section>
 
             <Section title={t("new.when")}>
