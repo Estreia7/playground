@@ -251,7 +251,11 @@ function setScore(club: Club, a: Extract<Action, { type: "setScore" }>, env: Env
   const rounds = t.rounds.map((r) => ({
     ...r,
     matches: r.matches.map((m) =>
-      m.id === a.matchId ? { ...m, scoreA: clearing ? null : a.scoreA, scoreB: clearing ? null : a.scoreB } : m,
+      m.id === a.matchId
+        ? clearing
+          ? { ...m, scoreA: null, scoreB: null, scoredAt: undefined }
+          : { ...m, scoreA: a.scoreA, scoreB: a.scoreB, scoredAt: env.now() }
+        : m,
     ),
   }));
   // Scores stay editable after the end: fixing a typo should fix the ranking.

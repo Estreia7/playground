@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CLUB, type Club, type Tournament } from "../src/app/padel/core/types.ts";
 import { apply, LIVE_CODE_LENGTH, type Action, type Env } from "../src/app/padel/core/actions.ts";
 import { rngFromSeed } from "../src/app/padel/core/schedule.ts";
-import { bracket, champions, changedMatches, leaders, onCourt } from "../src/app/padel/core/live.ts";
+import { bracket, champions, changedMatches, leaders, onCourt, recent } from "../src/app/padel/core/live.ts";
 
 function env(seed = 1): Env {
   let n = 0;
@@ -188,4 +188,26 @@ test("once every match is played the bracket holds the matches and the champions
   assert.ok(b.every((r) => r.every((s) => s.match && !s.seeds)));
   const final = t.rounds.find((r) => r.ko === 2)!.matches[0];
   assert.deepEqual(champions(t), final.a);
+});
+
+test("recent lists the scores saved last, newest first, and forgets a cleared one", () => {
+  let n = 0;
+  const clock: Env = { ...env(), now: () => `2026-12-02T20:00:${String(++n).padStart(2, "0")}.000Z` };
+  let club = create({}, EMPTY_CLUB, clock);
+  const t = club.tournaments[0];
+  const [m1, m2] = t.rounds[0].matches;
+  const m3 = t.rounds[1].matches[0];
+  const set = (id: string, a: number | null, b: number | null) =>
+    (club = ok(apply(club, { type: "setScore", tournamentId: t.id, matchId: id, scoreA: a, scoreB: b }, clock)));
+  set(m3.id, 14, 10);
+  set(m1.id, 13, 11);
+  set(m2.id, 20, 4);
+  assert.deepEqual(recent(club.tournaments[0]).map(({ m }) => m.id), [m2.id, m1.id, m3.id]);
+  // Fixing an old score brings it to the front.
+  set(m3.id, 15, 9);
+  assert.deepEqual(recent(club.tournaments[0], 2).map(({ m }) => m.id), [m3.id, m2.id]);
+  set(m2.id, null, null);
+  const after = club.tournaments[0].rounds[0].matches.find((m) => m.id === m2.id)!;
+  assert.equal(after.scoredAt, undefined);
+  assert.deepEqual(recent(club.tournaments[0]).map(({ m }) => m.id), [m3.id, m1.id]);
 });

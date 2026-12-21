@@ -132,6 +132,21 @@ export function changedMatches(before: Tournament | null, after: Tournament): st
   return out;
 }
 
+/** The last `n` scores saved, newest first. Scores saved before timestamps
+    existed fall back to play order (later rounds, later courts are newer). */
+export function recent(t: Tournament, n = 6): { m: Match; r: Round }[] {
+  const all = t.rounds.flatMap((r, ri) =>
+    r.matches.map((m, mi) => ({ m, r, order: ri * 1000 + mi })).filter(({ m }) => isScored(m)),
+  );
+  all.sort((x, y) => {
+    const a = x.m.scoredAt ?? "";
+    const b = y.m.scoredAt ?? "";
+    if (a !== b) return a < b ? 1 : -1;
+    return y.order - x.order;
+  });
+  return all.slice(0, n).map(({ m, r }) => ({ m, r }));
+}
+
 /* ── the knockout bracket ──────────────────────────────────── */
 
 /** One side of a bracket match before it is drawn: the group place that will

@@ -579,8 +579,8 @@
 
 @media (min-width: 1024px) and (min-height: 560px) {
   .lv--fit {
-    /* 1080p ≈ 16.5px, a 1440×900 laptop ≈ 13.8px, 4K ≈ 33px. */
-    font-size: min(1.53vh, 0.93vw);
+    /* 1080p ≈ 18.6px, a 1440×900 laptop ≈ 15px, 4K ≈ 37px. */
+    font-size: min(1.72vh, 1.04vw);
   }
 }
 

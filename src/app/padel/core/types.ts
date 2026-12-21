@@ -32,6 +32,8 @@ export interface Match {
   scoreB: number | null;
   /** Group stage only: which group (0 = A) the match belongs to. */
   group?: number;
+  /** When the score was last saved (ISO). Older matches don't have it. */
+  scoredAt?: string;
 }
 
 export interface Round {

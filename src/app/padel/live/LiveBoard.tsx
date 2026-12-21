@@ -1,24 +1,47 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { usePadel } from "../ui/PadelProvider";
 import { IconExpand, IconTrophy, LogoTile } from "../ui/art";
 import { QrCode } from "../ui/QrCode";
-import { average, diff, groupTable, isScored, progress, standings } from "../core/standings.ts";
+import {
+  average,
+  diff,
+  groupTable,
+  isScored,
+  progress,
+  standings,
+} from "../core/standings.ts";
 import {
   bracket,
   champions,
   changedMatches,
   leaders,
   onCourt,
+  recent,
   type Leader,
   type LiveSnapshot,
   type Seed,
   type Slot,
 } from "../core/live.ts";
-import { isPairFormat, type Match, type Pair, type Round, type Tournament } from "../core/types.ts";
+import {
+  isPairFormat,
+  type Match,
+  type Pair,
+  type Round,
+  type Tournament,
+} from "../core/types.ts";
 import { groupName, koKey, roundTitle } from "../ui/stage.ts";
 import type { Key } from "../ui/i18n.ts";
+import { CircularGallery } from "@/components/ui/circular-gallery";
 
 /* The live screen. One tournament, everything about it at a glance, changing
    the moment a score is saved.
@@ -114,11 +137,23 @@ export function LiveBoard({ code }: { code: string }) {
   if (snap.state === "off") {
     return (
       <Shell>
-        <Notice title={t("live.paused")} hint={t("live.pausedHint")} name={snap.name} />
+        <Notice
+          title={t("live.paused")}
+          hint={t("live.pausedHint")}
+          name={snap.name}
+        />
       </Shell>
     );
   }
-  return <Board tournament={snap.tournament} names={snap.names} code={code} connected={connected} fresh={fresh} />;
+  return (
+    <Board
+      tournament={snap.tournament}
+      names={snap.names}
+      code={code}
+      connected={connected}
+      fresh={fresh}
+    />
+  );
 }
 
 /* ── frame ─────────────────────────────────────────────────── */
@@ -132,13 +167,31 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Notice({ title, hint, name }: { title: string; hint?: string; name?: string }) {
+function Notice({
+  title,
+  hint,
+  name,
+}: {
+  title: string;
+  hint?: string;
+  name?: string;
+}) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
       <LogoTile size={72} float />
-      {name && <p className="lv-num text-xl font-semibold uppercase tracking-[0.12em] text-[var(--lv-muted)]">{name}</p>}
-      <h1 className="lv-num text-balance text-4xl font-bold uppercase tracking-wide sm:text-5xl">{title}</h1>
-      {hint && <p className="max-w-md text-pretty text-lg text-[var(--lv-muted)]">{hint}</p>}
+      {name && (
+        <p className="lv-num text-xl font-semibold uppercase tracking-[0.12em] text-[var(--lv-muted)]">
+          {name}
+        </p>
+      )}
+      <h1 className="lv-num text-balance text-4xl font-bold uppercase tracking-wide sm:text-5xl">
+        {title}
+      </h1>
+      {hint && (
+        <p className="max-w-md text-pretty text-lg text-[var(--lv-muted)]">
+          {hint}
+        </p>
+      )}
     </main>
   );
 }
@@ -203,15 +256,29 @@ function Board({
   const freshSet = useMemo(() => new Set(fresh), [fresh]);
   const lead = useMemo(() => leaders(x), [x]);
   const p = progress(x);
-  const winners = x.status === "finished" ? (champions(x) ?? (standings(x).lines[0]?.ids as string[] | undefined) ?? null) : champions(x);
+  const winners =
+    x.status === "finished"
+      ? (champions(x) ??
+        (standings(x).lines[0]?.ids as string[] | undefined) ??
+        null)
+      : champions(x);
 
   const freshMatch = useMemo(() => {
-    for (const r of x.rounds) for (const m of r.matches) if (freshSet.has(m.id)) return { m, r };
+    for (const r of x.rounds)
+      for (const m of r.matches) if (freshSet.has(m.id)) return { m, r };
     return null;
   }, [x, freshSet]);
 
   const court = <OnCourt x={x} nameOf={nameOf} fresh={freshSet} />;
   const highlights = <Highlights x={x} lead={lead} nameOf={nameOf} />;
+  // On the TV, highlights take whatever height is left and shed detail to fit it.
+  const fitHighlights = (
+    <Shed watch={x}>
+      {(level) => (
+        <Highlights x={x} lead={lead} nameOf={nameOf} level={level} />
+      )}
+    </Shed>
+  );
   const groupsFmt = x.format === "groups";
   const firstKo = (x.groups?.length ?? 0) * (x.qualifiers ?? 0);
   const biggestGroup = Math.max(0, ...(x.groups ?? []).map((g) => g.length));
@@ -232,7 +299,7 @@ function Board({
             <Column>{bracketBlock}</Column>
             <Column>
               {court}
-              {highlights}
+              {fitHighlights}
             </Column>
           </div>
         ),
@@ -241,7 +308,7 @@ function Board({
       const side = (
         <Column>
           {court}
-          {highlights}
+          {fitHighlights}
         </Column>
       );
       const koStarted = x.rounds.some((r) => r.ko);
@@ -279,7 +346,7 @@ function Board({
           <div className="grid h-full grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)] gap-[1.4em]">
             <Column>{table}</Column>
             <Column>{court}</Column>
-            <Column>{highlights}</Column>
+            <Column>{fitHighlights}</Column>
           </div>
         ),
       });
@@ -291,7 +358,7 @@ function Board({
           body: (
             <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
               <Column>{table}</Column>
-              <Column>{highlights}</Column>
+              <Column>{fitHighlights}</Column>
             </div>
           ),
         },
@@ -303,7 +370,7 @@ function Board({
               <Column>
                 <OnCourt x={x} nameOf={nameOf} fresh={freshSet} wide />
               </Column>
-              <Column>{highlights}</Column>
+              <Column>{fitHighlights}</Column>
             </div>
           ),
         },
@@ -312,16 +379,36 @@ function Board({
   }
 
   return (
-    <div className={`lv relative flex min-h-dvh flex-col text-pd-ink ${fit ? "lv--fit h-dvh overflow-hidden" : ""}`}>
+    <div
+      className={`lv relative flex min-h-dvh flex-col text-pd-ink ${fit ? "lv--fit h-dvh overflow-hidden" : ""}`}
+    >
       <div className="lv-court" aria-hidden />
-      <Header x={x} code={code} connected={connected} scored={p.scored} total={p.total} fit={fit} />
-      {freshMatch && <Toast key={fresh.join()} m={freshMatch.m} r={freshMatch.r} nameOf={nameOf} />}
+      <Header
+        x={x}
+        code={code}
+        connected={connected}
+        scored={p.scored}
+        total={p.total}
+        fit={fit}
+      />
+      {freshMatch && (
+        <Toast
+          key={fresh.join()}
+          m={freshMatch.m}
+          r={freshMatch.r}
+          nameOf={nameOf}
+        />
+      )}
       {winners && <ChampionBanner ids={winners} nameOf={nameOf} />}
       {fit ? (
-        <Pages pages={pages} />
+        <>
+          <Pages pages={pages} />
+          <Recent x={x} nameOf={nameOf} fresh={freshSet} fit />
+        </>
       ) : (
         <main className="relative flex flex-col gap-8 px-4 pb-10 pt-4">
           {court}
+          <Recent x={x} nameOf={nameOf} fresh={freshSet} fit={false} />
           {groupsFmt ? (
             <>
               <GroupTables x={x} nameOf={nameOf} />
@@ -339,7 +426,58 @@ function Board({
 }
 
 function Column({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-0 min-w-0 flex-col gap-[1.4em]">{children}</div>;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-col gap-[1.4em]">{children}</div>
+  );
+}
+
+const SHED_MAX = 4;
+
+/** Fills the rest of a column. If what it holds runs past the bottom, it
+    asks for the next, shorter version (level 1, 2, …) until it fits. */
+function Shed({
+  watch,
+  children,
+}: {
+  watch: unknown;
+  children: (level: number) => React.ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [level, setLevel] = useState(0);
+  const [, recheck] = useState(0);
+
+  // New data: start again from the full version.
+  useEffect(() => setLevel(0), [watch]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let h = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      if (el.clientHeight !== h) {
+        // More or less room: start again.
+        h = el.clientHeight;
+        setLevel(0);
+      } else {
+        // The content changed size (a late web font, say): measure again.
+        recheck((n) => n + 1);
+      }
+    });
+    ro.observe(el);
+    if (inner.current) ro.observe(inner.current);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && level < SHED_MAX && el.scrollHeight > el.clientHeight + 1)
+      setLevel(level + 1);
+  });
+
+  return (
+    <div ref={box} className="min-h-0 flex-1 overflow-hidden">
+      <div ref={inner}>{level < SHED_MAX && children(level)}</div>
+    </div>
+  );
 }
 
 /** One page at a time, taking turns; a single page just sits there. */
@@ -377,7 +515,10 @@ function Pages({ pages }: { pages: PageDef[] }) {
         {page.body}
       </div>
       {count > 1 && (
-        <nav className="mt-[1em] flex items-center justify-center gap-[0.8em]" aria-label={t("live.page", { n: index + 1, total: count })}>
+        <nav
+          className="mt-[1em] flex items-center justify-center gap-[0.8em]"
+          aria-label={t("live.page", { n: index + 1, total: count })}
+        >
           {pages.map((pg, n) => (
             <button
               key={pg.key}
@@ -388,7 +529,9 @@ function Pages({ pages }: { pages: PageDef[] }) {
               }}
               aria-current={n === index ? "page" : undefined}
               className={`relative overflow-hidden rounded-full px-[1em] py-[0.35em] text-[0.85em] font-semibold uppercase tracking-[0.12em] ${
-                n === index ? "bg-pd-ink/[0.07] text-pd-ink" : "text-[var(--lv-muted)] hover:text-pd-ink"
+                n === index
+                  ? "bg-pd-ink/[0.07] text-pd-ink"
+                  : "text-[var(--lv-muted)] hover:text-pd-ink"
               }`}
             >
               {pg.label}
@@ -435,15 +578,22 @@ function Header({
     return () => document.removeEventListener("fullscreenchange", on);
   }, [code]);
   const pct = total ? Math.round((scored / total) * 100) : 0;
-  const units = isPairFormat(x.format) ? (x.teams?.length ?? 0) : x.playerIds.length;
+  const units = isPairFormat(x.format)
+    ? (x.teams?.length ?? 0)
+    : x.playerIds.length;
 
   return (
     <header className="relative flex items-center gap-[1.2em] border-b border-[var(--lv-rule)] px-4 py-3 lg:px-[1.8em] lg:py-[1em]">
       <LogoTile size={fit ? 52 : 40} />
       <div className="min-w-0 flex-1">
-        <h1 className="lv-num line-clamp-2 text-xl font-bold uppercase leading-tight tracking-wide lg:truncate lg:text-[2.1em] lg:leading-none">{x.name}</h1>
+        <h1 className="lv-num line-clamp-2 text-xl font-bold uppercase leading-tight tracking-wide lg:truncate lg:text-[2.1em] lg:leading-none">
+          {x.name}
+        </h1>
         <p className="mt-1 truncate text-sm text-[var(--lv-muted)] lg:mt-[0.35em] lg:text-[0.95em]">
-          {t(`format.${x.format}`)} · {isPairFormat(x.format) ? t("live.pairs", { n: units }) : t("home.players", { n: units })}
+          {t(`format.${x.format}`)} ·{" "}
+          {isPairFormat(x.format)
+            ? t("live.pairs", { n: units })
+            : t("home.players", { n: units })}
         </p>
       </div>
 
@@ -453,7 +603,10 @@ function Header({
           <span className="lv-num font-semibold text-pd-ink">{pct}%</span>
         </p>
         <div className="mt-[0.4em] h-[0.45em] overflow-hidden rounded-full bg-pd-ink/[0.07]">
-          <div className="h-full rounded-full bg-[var(--pd-ball)] transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          <div
+            className="h-full rounded-full bg-[var(--pd-ball)] transition-[width] duration-700"
+            style={{ width: `${pct}%` }}
+          />
         </div>
       </div>
 
@@ -462,31 +615,57 @@ function Header({
       {fit && url && (
         <div className="flex shrink-0 items-center gap-[0.8em] border-l border-[var(--lv-rule)] pl-[1.2em]">
           <div className="text-right">
-            <p className="text-[0.8em] uppercase tracking-[0.14em] text-[var(--lv-muted)]">{t("live.follow")}</p>
-            <p className="lv-num mt-[0.15em] text-[1.05em] font-semibold">{url.replace(/^https?:\/\//, "")}</p>
+            <p className="text-[0.8em] uppercase tracking-[0.14em] text-[var(--lv-muted)]">
+              {t("live.follow")}
+            </p>
+            <p className="lv-num mt-[0.15em] text-[1.05em] font-semibold">
+              {url.replace(/^https?:\/\//, "")}
+            </p>
           </div>
-          <QrCode value={url} label={t("live.scan")} className="w-[4.6em] rounded-lg" />
-          {!full && typeof document !== "undefined" && document.fullscreenEnabled && (
-            <button
-              type="button"
-              onClick={() => document.documentElement.requestFullscreen().catch(() => undefined)}
-              aria-label={t("live.fullscreen")}
-              title={t("live.fullscreen")}
-              className="flex h-[2.6em] w-[2.6em] items-center justify-center rounded-lg text-[var(--lv-muted)] hover:bg-pd-ink/[0.07] hover:text-pd-ink"
-            >
-              <IconExpand size={20} />
-            </button>
-          )}
+          <QrCode
+            value={url}
+            label={t("live.scan")}
+            className="w-[4.6em] rounded-lg"
+          />
+          {!full &&
+            typeof document !== "undefined" &&
+            document.fullscreenEnabled && (
+              <button
+                type="button"
+                onClick={() =>
+                  document.documentElement
+                    .requestFullscreen()
+                    .catch(() => undefined)
+                }
+                aria-label={t("live.fullscreen")}
+                title={t("live.fullscreen")}
+                className="flex h-[2.6em] w-[2.6em] items-center justify-center rounded-lg text-[var(--lv-muted)] hover:bg-pd-ink/[0.07] hover:text-pd-ink"
+              >
+                <IconExpand size={20} />
+              </button>
+            )}
         </div>
       )}
-      <div className="absolute inset-x-0 bottom-0 h-[3px] bg-pd-ink/5 lg:hidden" aria-hidden>
-        <div className="h-full bg-[var(--pd-ball)]" style={{ width: `${pct}%` }} />
+      <div
+        className="absolute inset-x-0 bottom-0 h-[3px] bg-pd-ink/5 lg:hidden"
+        aria-hidden
+      >
+        <div
+          className="h-full bg-[var(--pd-ball)]"
+          style={{ width: `${pct}%` }}
+        />
       </div>
     </header>
   );
 }
 
-function LiveBadge({ connected, finished }: { connected: boolean; finished: boolean }) {
+function LiveBadge({
+  connected,
+  finished,
+}: {
+  connected: boolean;
+  finished: boolean;
+}) {
   const { t } = usePadel();
   if (finished) {
     return (
@@ -499,10 +678,15 @@ function LiveBadge({ connected, finished }: { connected: boolean; finished: bool
     <span
       role="status"
       className={`lv-num flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-sm font-bold uppercase tracking-[0.14em] lg:text-[0.9em] ${
-        connected ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]" : "bg-pd-ink/[0.07] text-[var(--lv-muted)]"
+        connected
+          ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]"
+          : "bg-pd-ink/[0.07] text-[var(--lv-muted)]"
       }`}
     >
-      <span className={`h-2 w-2 rounded-full ${connected ? "pd-live-dot bg-[var(--pd-navy)]" : "bg-[var(--lv-muted)]"}`} aria-hidden />
+      <span
+        className={`h-2 w-2 rounded-full ${connected ? "pd-live-dot bg-[var(--pd-navy)]" : "bg-[var(--lv-muted)]"}`}
+        aria-hidden
+      />
       {connected ? t("live.badge") : t("live.reconnecting")}
     </span>
   );
@@ -518,7 +702,9 @@ function PhoneFooter({ code }: { code: string }) {
       <QrCode value={url} label={t("live.scan")} className="w-24 shrink-0" />
       <div className="min-w-0">
         <p className="text-sm text-[var(--lv-muted)]">{t("live.follow")}</p>
-        <p className="lv-num break-all text-lg font-semibold">{url.replace(/^https?:\/\//, "")}</p>
+        <p className="lv-num break-all text-lg font-semibold">
+          {url.replace(/^https?:\/\//, "")}
+        </p>
       </div>
     </footer>
   );
@@ -537,11 +723,21 @@ function Toast({ m, r, nameOf }: { m: Match; r: Round; nameOf: NameOf }) {
   const a = m.scoreA as number;
   const b = m.scoreB as number;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center px-3 pt-3" role="status" aria-live="polite">
+    <div
+      className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center px-3 pt-3"
+      role="status"
+      aria-live="polite"
+    >
       <div className="lv-toast flex max-w-full items-center gap-[0.9em] rounded-2xl bg-[var(--pd-ball)] px-[1.2em] py-[0.7em] text-[var(--pd-navy)] shadow-[0_18px_40px_-16px_rgba(0,0,0,0.8)] lg:text-[1.1em]">
-        <span className="lv-num shrink-0 text-[0.8em] font-bold uppercase tracking-[0.14em]">{t("live.updated")}</span>
+        <span className="lv-num shrink-0 text-[0.8em] font-bold uppercase tracking-[0.14em]">
+          {t("live.updated")}
+        </span>
         <span className="min-w-0 truncate font-semibold">
-          {m.a.map(nameOf).join(" / ")} <span className="lv-num font-bold">{a}–{b}</span> {m.b.map(nameOf).join(" / ")}
+          {m.a.map(nameOf).join(" / ")}{" "}
+          <span className="lv-num font-bold">
+            {a}–{b}
+          </span>{" "}
+          {m.b.map(nameOf).join(" / ")}
         </span>
         <span className="hidden shrink-0 text-[0.85em] opacity-70 sm:inline">
           {t("t.court", { n: m.court })} · {roundTitle(t, r)}
@@ -556,29 +752,57 @@ function ChampionBanner({ ids, nameOf }: { ids: string[]; nameOf: NameOf }) {
   return (
     <div className="relative mx-4 mt-4 flex items-center justify-center gap-[1em] rounded-2xl bg-[var(--pd-ball)] px-[1.4em] py-[0.8em] text-[var(--pd-navy)] lg:mx-[1.8em] lg:mt-[1em]">
       <IconTrophy size={34} className="shrink-0" />
-      <p className="lv-num text-sm font-bold uppercase tracking-[0.16em] lg:text-[1em]">{t(ids.length > 1 ? "t.champions" : "t.champion")}</p>
-      <p className="lv-num min-w-0 truncate text-2xl font-bold uppercase lg:text-[2em]">{ids.map(nameOf).join(" / ")}</p>
+      <p className="lv-num text-sm font-bold uppercase tracking-[0.16em] lg:text-[1em]">
+        {t(ids.length > 1 ? "t.champions" : "t.champion")}
+      </p>
+      <p className="lv-num min-w-0 truncate text-2xl font-bold uppercase lg:text-[2em]">
+        {ids.map(nameOf).join(" / ")}
+      </p>
     </div>
   );
 }
 
 /* ── sections ──────────────────────────────────────────────── */
 
-function Heading({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+function Heading({
+  children,
+  aside,
+}: {
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
   return (
     <div className="mb-[0.7em] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 className="lv-num text-lg font-bold uppercase tracking-[0.1em] text-pd-ink lg:text-[1.15em]">{children}</h2>
-      {aside && <span className="text-sm text-[var(--lv-muted)] lg:text-[0.9em]">{aside}</span>}
+      <h2 className="lv-num text-lg font-bold uppercase tracking-[0.1em] text-pd-ink lg:text-[1.15em]">
+        {children}
+      </h2>
+      {aside && (
+        <span className="text-sm text-[var(--lv-muted)] lg:text-[0.9em]">
+          {aside}
+        </span>
+      )}
     </div>
   );
 }
 
-const sideNames = (ids: readonly string[], nameOf: NameOf) => ids.map(nameOf).join(" / ");
+const sideNames = (ids: readonly string[], nameOf: NameOf) =>
+  ids.map(nameOf).join(" / ");
 
-function OnCourt({ x, nameOf, fresh, wide = false }: { x: Tournament; nameOf: NameOf; fresh: Set<string>; wide?: boolean }) {
+function OnCourt({
+  x,
+  nameOf,
+  fresh,
+  wide = false,
+}: {
+  x: Tournament;
+  nameOf: NameOf;
+  fresh: Set<string>;
+  wide?: boolean;
+}) {
   const { t } = usePadel();
   const { now, next } = onCourt(x);
-  const label = (r: Round) => (r.ko ? t(koKey(r.ko)) : t("t.round", { n: r.n }));
+  const label = (r: Round) =>
+    r.ko ? t(koKey(r.ko)) : t("t.round", { n: r.n });
 
   if (!now) {
     const waiting = x.format === "mexicano" && x.status === "active";
@@ -595,17 +819,29 @@ function OnCourt({ x, nameOf, fresh, wide = false }: { x: Tournament; nameOf: Na
   return (
     <section className="min-h-0">
       <Heading aside={label(now)}>{t("live.now")}</Heading>
-      <ul className={wide ? "grid grid-cols-2 gap-[0.8em] xl:grid-cols-3" : "flex flex-col gap-[0.6em]"}>
+      <ul
+        className={
+          wide
+            ? "grid grid-cols-2 gap-[0.8em] xl:grid-cols-3"
+            : "flex flex-col gap-[0.6em]"
+        }
+      >
         {now.matches.map((m) => (
           <li key={m.id}>
-            <CourtCard m={m} nameOf={nameOf} fresh={fresh.has(m.id)} compact={compact} />
+            <CourtCard
+              m={m}
+              nameOf={nameOf}
+              fresh={fresh.has(m.id)}
+              compact={compact}
+            />
           </li>
         ))}
       </ul>
       {/* With fixed pairs everyone not on court is resting: no news there. */}
       {now.byes.length > 0 && !isPairFormat(x.format) && (
         <p className="mt-[0.6em] text-[0.9em] text-[var(--lv-muted)]">
-          <span className="font-semibold text-pd-ink2">{t("t.resting")}:</span> {now.byes.map(nameOf).join(", ")}
+          <span className="font-semibold text-pd-ink2">{t("t.resting")}:</span>{" "}
+          {now.byes.map(nameOf).join(", ")}
         </p>
       )}
       {next && (
@@ -615,10 +851,17 @@ function OnCourt({ x, nameOf, fresh, wide = false }: { x: Tournament; nameOf: Na
           </p>
           <ul className="flex flex-col gap-[0.25em] text-[0.92em]">
             {next.matches.slice(0, wide ? 12 : 4).map((m) => (
-              <li key={m.id} className="flex items-center gap-[0.6em] text-pd-ink2">
-                <span className="lv-num w-[2.2em] shrink-0 text-[var(--lv-muted)]">C{m.court}</span>
+              <li
+                key={m.id}
+                className="flex items-center gap-[0.6em] text-pd-ink2"
+              >
+                <span className="lv-num w-[2.2em] shrink-0 text-[var(--lv-muted)]">
+                  C{m.court}
+                </span>
                 <span className="min-w-0 truncate">
-                  {sideNames(m.a, nameOf)} <span className="text-[var(--lv-muted)]">vs</span> {sideNames(m.b, nameOf)}
+                  {sideNames(m.a, nameOf)}{" "}
+                  <span className="text-[var(--lv-muted)]">vs</span>{" "}
+                  {sideNames(m.b, nameOf)}
                 </span>
               </li>
             ))}
@@ -629,19 +872,35 @@ function OnCourt({ x, nameOf, fresh, wide = false }: { x: Tournament; nameOf: Na
   );
 }
 
-function CourtCard({ m, nameOf, fresh, compact }: { m: Match; nameOf: NameOf; fresh: boolean; compact: boolean }) {
+function CourtCard({
+  m,
+  nameOf,
+  fresh,
+  compact,
+}: {
+  m: Match;
+  nameOf: NameOf;
+  fresh: boolean;
+  compact: boolean;
+}) {
   const { t } = usePadel();
   const scored = isScored(m);
   const aWon = scored && (m.scoreA as number) > (m.scoreB as number);
   const bWon = scored && (m.scoreB as number) > (m.scoreA as number);
   const row = (ids: readonly string[], score: number | null, won: boolean) => (
     <div className="flex items-center gap-[0.6em]">
-      <span className={`min-w-0 flex-1 truncate ${won ? "font-bold text-pd-ink" : scored ? "text-[var(--lv-muted)]" : "text-pd-ink"}`}>
+      <span
+        className={`min-w-0 flex-1 truncate ${won ? "font-bold text-pd-ink" : scored ? "text-[var(--lv-muted)]" : "text-pd-ink"}`}
+      >
         {sideNames(ids, nameOf)}
       </span>
       <span
         className={`lv-num w-[1.9em] shrink-0 text-right font-bold ${compact ? "text-[1.25em]" : "text-[1.7em]"} leading-none ${
-          won ? "text-[var(--pd-ball)]" : scored ? "text-[var(--lv-muted)]" : "text-pd-faint"
+          won
+            ? "text-[var(--pd-ball)]"
+            : scored
+              ? "text-[var(--lv-muted)]"
+              : "text-pd-faint"
         }`}
       >
         {score ?? "–"}
@@ -651,7 +910,11 @@ function CourtCard({ m, nameOf, fresh, compact }: { m: Match; nameOf: NameOf; fr
   return (
     <div
       className={`relative rounded-xl border px-[0.9em] ${compact ? "py-[0.45em]" : "py-[0.7em]"} ${
-        fresh ? "lv-fresh border-[var(--pd-ball)]" : scored ? "border-[var(--lv-rule)] bg-pd-card" : "border-pd-line-strong bg-pd-card shadow-[var(--pd-shadow)]"
+        fresh
+          ? "lv-fresh border-[var(--pd-ball)]"
+          : scored
+            ? "border-[var(--lv-rule)] bg-pd-card"
+            : "border-pd-line-strong bg-pd-card shadow-[var(--pd-shadow)]"
       }`}
     >
       <div className="mb-[0.3em] flex items-center justify-between text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">
@@ -659,7 +922,9 @@ function CourtCard({ m, nameOf, fresh, compact }: { m: Match; nameOf: NameOf; fr
           {t("t.court", { n: m.court })}
           {m.group !== undefined && <span> · {groupName(t, m.group)}</span>}
         </span>
-        {fresh && <span className="text-[var(--pd-ball)]">{t("live.new")}</span>}
+        {fresh && (
+          <span className="text-[var(--pd-ball)]">{t("live.new")}</span>
+        )}
       </div>
       <div className={compact ? "space-y-[0.1em]" : "space-y-[0.3em]"}>
         {row(m.a, m.scoreA, aWon)}
@@ -676,20 +941,43 @@ function GroupTables({ x, nameOf }: { x: Tournament; nameOf: NameOf }) {
   const groups = x.groups ?? [];
   return (
     <section className="min-h-0">
-      <Heading aside={q === 1 ? t("t.throughOne") : t("t.through", { q })}>{t("t.groupStage")}</Heading>
-      <div className={`grid gap-[1em] ${groups.length > 2 ? "lg:grid-cols-2" : ""}`}>
+      <Heading aside={q === 1 ? t("t.throughOne") : t("t.through", { q })}>
+        {t("t.groupStage")}
+      </Heading>
+      <div
+        className={`grid gap-[1em] ${groups.length > 2 ? "lg:grid-cols-2" : ""}`}
+      >
         {groups.map((_, g) => (
-          <table key={g} className="w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-xl border border-[var(--lv-rule)] bg-pd-card">
+          <table
+            key={g}
+            className="w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-xl border border-[var(--lv-rule)] bg-pd-card"
+          >
             <caption className="sr-only">{groupName(t, g)}</caption>
             <thead>
               <tr className="bg-pd-ink/5 text-[0.75em] uppercase tracking-[0.12em] text-[var(--lv-muted)]">
-                <th scope="col" className="w-[3.2em] py-[0.45em] pl-[0.7em] text-left font-semibold">
-                  <span className="lv-num text-[1.3em] font-bold text-pd-ink">{String.fromCharCode(65 + g)}</span>
+                <th
+                  scope="col"
+                  className="w-[3.2em] py-[0.45em] pl-[0.7em] text-left font-semibold"
+                >
+                  <span className="lv-num text-[1.3em] font-bold text-pd-ink">
+                    {String.fromCharCode(65 + g)}
+                  </span>
                 </th>
-                <th scope="col" className="py-[0.45em] text-left font-semibold">{t("col.team")}</th>
-                <th scope="col" className="w-[2.4em] text-center font-semibold">{t("col.played")}</th>
-                <th scope="col" className="w-[2.4em] text-center font-semibold">{t("col.won")}</th>
-                <th scope="col" className="w-[3.4em] pr-[0.7em] text-right font-semibold">{t("col.diff")}</th>
+                <th scope="col" className="py-[0.45em] text-left font-semibold">
+                  {t("col.team")}
+                </th>
+                <th scope="col" className="w-[2.4em] text-center font-semibold">
+                  {t("col.played")}
+                </th>
+                <th scope="col" className="w-[2.4em] text-center font-semibold">
+                  {t("col.won")}
+                </th>
+                <th
+                  scope="col"
+                  className="w-[3.4em] pr-[0.7em] text-right font-semibold"
+                >
+                  {t("col.diff")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -700,17 +988,25 @@ function GroupTables({ x, nameOf }: { x: Tournament; nameOf: NameOf }) {
                     <td className="py-[0.4em] pl-[0.7em]">
                       <span
                         className={`lv-num inline-flex h-[1.6em] w-[1.6em] items-center justify-center rounded-md text-[0.9em] font-bold ${
-                          through ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]" : "text-[var(--lv-muted)]"
+                          through
+                            ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]"
+                            : "text-[var(--lv-muted)]"
                         }`}
                       >
                         {i + 1}
                       </span>
                     </td>
-                    <td className={`truncate py-[0.4em] pr-[0.4em] ${through ? "font-semibold text-pd-ink" : "text-pd-ink2"}`}>
+                    <td
+                      className={`truncate py-[0.4em] pr-[0.4em] ${through ? "font-semibold text-pd-ink" : "text-pd-ink2"}`}
+                    >
                       {sideNames(l.ids, nameOf)}
                     </td>
-                    <td className="lv-num text-center text-[var(--lv-muted)]">{l.played}</td>
-                    <td className="lv-num text-center font-bold text-[var(--pd-ball)]">{l.won}</td>
+                    <td className="lv-num text-center text-[var(--lv-muted)]">
+                      {l.played}
+                    </td>
+                    <td className="lv-num text-center font-bold text-[var(--pd-ball)]">
+                      {l.won}
+                    </td>
                     <td className="lv-num pr-[0.7em] text-right text-[var(--lv-muted)]">
                       {diff(l) > 0 ? "+" : ""}
                       {diff(l)}
@@ -727,7 +1023,15 @@ function GroupTables({ x, nameOf }: { x: Tournament; nameOf: NameOf }) {
 }
 
 /** Americano, Mexicano, fixed teams: the table, in two columns when long. */
-function Standings({ x, nameOf, split }: { x: Tournament; nameOf: NameOf; split: boolean }) {
+function Standings({
+  x,
+  nameOf,
+  split,
+}: {
+  x: Tournament;
+  nameOf: NameOf;
+  split: boolean;
+}) {
   const { t } = usePadel();
   const { lines, byAverage } = standings(x, nameOf);
   const teams = isPairFormat(x.format);
@@ -736,19 +1040,40 @@ function Standings({ x, nameOf, split }: { x: Tournament; nameOf: NameOf; split:
 
   return (
     <section className="min-h-0">
-      <Heading aside={byAverage ? t("col.avg") : undefined}>{t("live.standings")}</Heading>
+      <Heading aside={byAverage ? t("col.avg") : undefined}>
+        {t("live.standings")}
+      </Heading>
       <div className={`grid gap-[1em] ${split ? "grid-cols-2" : ""}`}>
         {parts.map((part, pi) => (
-          <table key={pi} className="w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-xl border border-[var(--lv-rule)] bg-pd-card">
+          <table
+            key={pi}
+            className="w-full table-fixed border-separate border-spacing-0 overflow-hidden rounded-xl border border-[var(--lv-rule)] bg-pd-card"
+          >
             <thead>
               <tr className="bg-pd-ink/5 text-[0.75em] uppercase tracking-[0.12em] text-[var(--lv-muted)]">
-                <th scope="col" className="w-[3em] py-[0.5em] pl-[0.7em] text-left font-semibold">#</th>
-                <th scope="col" className="py-[0.5em] text-left font-semibold">{t(teams ? "col.team" : "col.player")}</th>
-                <th scope="col" className="w-[2.4em] text-center font-semibold">{t("col.played")}</th>
-                <th scope="col" className="w-[2.4em] text-center font-semibold">{t("col.won")}</th>
-                <th scope="col" className="w-[3.4em] text-center font-semibold">{t("col.diff")}</th>
+                <th
+                  scope="col"
+                  className="w-[3em] py-[0.5em] pl-[0.7em] text-left font-semibold"
+                >
+                  #
+                </th>
+                <th scope="col" className="py-[0.5em] text-left font-semibold">
+                  {t(teams ? "col.team" : "col.player")}
+                </th>
+                <th scope="col" className="w-[2.4em] text-center font-semibold">
+                  {t("col.played")}
+                </th>
+                <th scope="col" className="w-[2.4em] text-center font-semibold">
+                  {t("col.won")}
+                </th>
+                <th scope="col" className="w-[3.4em] text-center font-semibold">
+                  {t("col.diff")}
+                </th>
                 {!teams && (
-                  <th scope="col" className="w-[3.8em] pr-[0.7em] text-right font-semibold text-pd-ink">
+                  <th
+                    scope="col"
+                    className="w-[3.8em] pr-[0.7em] text-right font-semibold text-pd-ink"
+                  >
                     {t(byAverage ? "col.avg" : "col.points")}
                   </th>
                 )}
@@ -763,17 +1088,27 @@ function Standings({ x, nameOf, split }: { x: Tournament; nameOf: NameOf; split:
                     <td className="border-t border-[var(--lv-rule)] py-[0.42em] pl-[0.7em]">
                       <span
                         className={`lv-num inline-flex h-[1.6em] w-[1.6em] items-center justify-center rounded-md text-[0.9em] font-bold ${
-                          place === 1 && top ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]" : top ? "bg-pd-ink/[0.07] text-pd-ink" : "text-[var(--lv-muted)]"
+                          place === 1 && top
+                            ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]"
+                            : top
+                              ? "bg-pd-ink/[0.07] text-pd-ink"
+                              : "text-[var(--lv-muted)]"
                         }`}
                       >
                         {place}
                       </span>
                     </td>
-                    <td className={`truncate border-t border-[var(--lv-rule)] py-[0.42em] pr-[0.4em] ${top ? "font-semibold text-pd-ink" : "text-pd-ink2"}`}>
+                    <td
+                      className={`truncate border-t border-[var(--lv-rule)] py-[0.42em] pr-[0.4em] ${top ? "font-semibold text-pd-ink" : "text-pd-ink2"}`}
+                    >
                       {sideNames(l.ids, nameOf)}
                     </td>
-                    <td className="lv-num border-t border-[var(--lv-rule)] text-center text-[var(--lv-muted)]">{l.played}</td>
-                    <td className={`lv-num border-t border-[var(--lv-rule)] text-center ${teams ? "font-bold text-[var(--pd-ball)]" : "text-[var(--lv-muted)]"}`}>
+                    <td className="lv-num border-t border-[var(--lv-rule)] text-center text-[var(--lv-muted)]">
+                      {l.played}
+                    </td>
+                    <td
+                      className={`lv-num border-t border-[var(--lv-rule)] text-center ${teams ? "font-bold text-[var(--pd-ball)]" : "text-[var(--lv-muted)]"}`}
+                    >
                       {l.won}
                     </td>
                     <td className="lv-num border-t border-[var(--lv-rule)] text-center text-[var(--lv-muted)]">
@@ -801,7 +1136,17 @@ function Standings({ x, nameOf, split }: { x: Tournament; nameOf: NameOf; split:
 /* Champions League style: the first knockout round split down the middle, the
    top half running left to right and the bottom half right to left, meeting
    at the final in the centre. On a phone it is a plain list, round by round. */
-function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf: NameOf; fresh: Set<string>; stacked?: boolean }) {
+function Bracket({
+  x,
+  nameOf,
+  fresh,
+  stacked = false,
+}: {
+  x: Tournament;
+  nameOf: NameOf;
+  fresh: Set<string>;
+  stacked?: boolean;
+}) {
   const { t } = usePadel();
   const rounds = bracket(x);
   if (!rounds.length) return null;
@@ -814,16 +1159,27 @@ function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf:
         <div className="flex flex-col gap-5">
           {rounds.map((r) => (
             <div key={r[0].ko}>
-              <p className="lv-num mb-2 text-sm font-bold uppercase tracking-[0.14em] text-[var(--pd-ball)]">{t(koKey(r[0].ko))}</p>
+              <p className="lv-num mb-2 text-sm font-bold uppercase tracking-[0.14em] text-[var(--pd-ball)]">
+                {t(koKey(r[0].ko))}
+              </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {r.map((s) => (
-                  <BracketMatch key={s.index} slot={s} nameOf={nameOf} fresh={!!s.match && fresh.has(s.match.id)} />
+                  <BracketMatch
+                    key={s.index}
+                    slot={s}
+                    nameOf={nameOf}
+                    fresh={!!s.match && fresh.has(s.match.id)}
+                  />
                 ))}
               </div>
             </div>
           ))}
         </div>
-        {hasSeeds && <p className="mt-3 text-sm text-[var(--lv-muted)]">{t("live.ifNow")}</p>}
+        {hasSeeds && (
+          <p className="mt-3 text-sm text-[var(--lv-muted)]">
+            {t("live.ifNow")}
+          </p>
+        )}
       </section>
     );
   }
@@ -832,13 +1188,18 @@ function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf:
   const before = rounds.slice(0, -1);
   const left = before.map((r) => r.slice(0, r.length / 2));
   const right = before.map((r) => r.slice(r.length / 2));
-  const label = "lv-num mb-[0.4em] h-[1.4em] truncate text-center text-[0.8em] font-bold uppercase tracking-[0.14em] text-[var(--lv-muted)]";
+  const label =
+    "lv-num mb-[0.4em] h-[1.4em] truncate text-center text-[0.8em] font-bold uppercase tracking-[0.14em] text-[var(--lv-muted)]";
   const col = (slots: Slot[], key: string) => (
     <div key={key} className="flex min-w-0 flex-1 flex-col">
       <p className={label}>{t(koKey(slots[0].ko))}</p>
       {slots.map((s) => (
         <div key={s.index} className="flex flex-1 items-center">
-          <BracketMatch slot={s} nameOf={nameOf} fresh={!!s.match && fresh.has(s.match.id)} />
+          <BracketMatch
+            slot={s}
+            nameOf={nameOf}
+            fresh={!!s.match && fresh.has(s.match.id)}
+          />
         </div>
       ))}
     </div>
@@ -854,7 +1215,9 @@ function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf:
         Array.from({ length: from / 2 }, (_, j) => (
           <div key={j} className="lv-joint">
             <div className={`lv-joint__elbow lv-joint__elbow--${side}`} />
-            <div className={`lv-joint__out w-1/2 ${side === "l" ? "right-0" : "left-0"}`} />
+            <div
+              className={`lv-joint__out w-1/2 ${side === "l" ? "right-0" : "left-0"}`}
+            />
           </div>
         ))
       )}
@@ -863,7 +1226,9 @@ function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf:
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <Heading aside={hasSeeds ? t("live.ifNow") : undefined}>{t("t.knockout")}</Heading>
+      <Heading aside={hasSeeds ? t("live.ifNow") : undefined}>
+        {t("t.knockout")}
+      </Heading>
       <div className="flex min-h-[16em] flex-1 items-stretch">
         {left.map((slots, i) => (
           <Fragment key={"l" + i}>
@@ -875,9 +1240,16 @@ function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf:
           <p className={label} aria-hidden />
           <div className="mb-[0.8em] flex flex-col items-center text-[var(--pd-ball)]">
             <IconTrophy size={56} />
-            <p className="lv-num mt-[0.2em] text-[1.5em] font-bold uppercase tracking-[0.2em] text-pd-ink">{t("ko.2")}</p>
+            <p className="lv-num mt-[0.2em] text-[1.5em] font-bold uppercase tracking-[0.2em] text-pd-ink">
+              {t("ko.2")}
+            </p>
           </div>
-          <BracketMatch slot={final} nameOf={nameOf} fresh={!!final.match && fresh.has(final.match.id)} big />
+          <BracketMatch
+            slot={final}
+            nameOf={nameOf}
+            fresh={!!final.match && fresh.has(final.match.id)}
+            big
+          />
           {/* Keeps the final's box on the bracket's centre line. */}
           <div className="mt-[0.8em] invisible" aria-hidden>
             <IconTrophy size={56} />
@@ -895,7 +1267,17 @@ function Bracket({ x, nameOf, fresh, stacked = false }: { x: Tournament; nameOf:
   );
 }
 
-function BracketMatch({ slot, nameOf, fresh, big = false }: { slot: Slot; nameOf: NameOf; fresh: boolean; big?: boolean }) {
+function BracketMatch({
+  slot,
+  nameOf,
+  fresh,
+  big = false,
+}: {
+  slot: Slot;
+  nameOf: NameOf;
+  fresh: boolean;
+  big?: boolean;
+}) {
   const { t, lang } = usePadel();
   const m = slot.match;
   const seedLabel = (s: Seed) =>
@@ -905,9 +1287,18 @@ function BracketMatch({ slot, nameOf, fresh, big = false }: { slot: Slot; nameOf
       group: String.fromCharCode(65 + s.group),
     });
 
-  const row = (content: React.ReactNode, score: number | null, won: boolean, lost: boolean) => (
-    <div className={`flex items-center gap-[0.5em] px-[0.7em] ${big ? "py-[0.5em]" : "py-[0.38em]"}`}>
-      <span className={`min-w-0 flex-1 truncate ${won ? "font-bold text-pd-ink" : lost ? "text-[var(--lv-muted)]" : "text-pd-ink"}`}>
+  const row = (
+    content: React.ReactNode,
+    score: number | null,
+    won: boolean,
+    lost: boolean,
+  ) => (
+    <div
+      className={`flex items-center gap-[0.5em] px-[0.7em] ${big ? "py-[0.5em]" : "py-[0.38em]"}`}
+    >
+      <span
+        className={`min-w-0 flex-1 truncate ${won ? "font-bold text-pd-ink" : lost ? "text-[var(--lv-muted)]" : "text-pd-ink"}`}
+      >
         {content}
       </span>
       <span
@@ -937,8 +1328,12 @@ function BracketMatch({ slot, nameOf, fresh, big = false }: { slot: Slot; nameOf
   } else if (slot.seeds) {
     const seed = (s: Seed) => (
       <>
-        <span className="lv-num mr-[0.5em] font-semibold text-pd-ink">{seedLabel(s)}</span>
-        <span className="text-[var(--lv-muted)]">{s.holder ? sideNames(s.holder as Pair, nameOf) : ""}</span>
+        <span className="lv-num mr-[0.5em] font-semibold text-pd-ink">
+          {seedLabel(s)}
+        </span>
+        <span className="text-[var(--lv-muted)]">
+          {s.holder ? sideNames(s.holder as Pair, nameOf) : ""}
+        </span>
       </>
     );
     a = seed(slot.seeds[0]);
@@ -967,56 +1362,278 @@ function BracketMatch({ slot, nameOf, fresh, big = false }: { slot: Slot; nameOf
   );
 }
 
+/* ── latest results ────────────────────────────────────────── */
+
+/** The last six scores saved, on a ring that turns one game at a time. */
+function Recent({
+  x,
+  nameOf,
+  fresh,
+  fit,
+}: {
+  x: Tournament;
+  nameOf: NameOf;
+  fresh: Set<string>;
+  fit: boolean;
+}) {
+  const { t } = usePadel();
+  const games = useMemo(() => recent(x, 6), [x]);
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) =>
+      setSize({ w: e.contentRect.width, h: e.contentRect.height }),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  if (!games.length) return null;
+
+  // Fit the ring to the strip: the front card is the tallest thing in it,
+  // and its neighbours either side must not touch it.
+  const n = games.length;
+  const cardH = Math.max(0, size.h * 0.86);
+  // On a phone the front card takes most of the width and its neighbours peek in at the edges.
+  const narrow = size.w < 640;
+  const cardW = Math.min(
+    cardH * 1.9,
+    size.w / (narrow ? 1.4 : n >= 3 ? 3.1 : 1.6),
+  );
+  const h = Math.min(cardH, cardW / 1.6);
+  const radius = n >= 3 ? (cardW * 0.58) / Math.sin(Math.PI / n) : cardW * 0.6;
+  // A long lens: the front card grows only a little and its neighbours stay readable.
+  const perspective = radius * 7;
+  // Newest first, so the order reads left to right as the ring turns.
+  const key = games.map(({ m }) => m.id).join();
+
+  return (
+    <section
+      className={
+        fit
+          ? "relative shrink-0 px-[1.8em] pb-[0.8em]"
+          : "relative -mx-4 overflow-hidden"
+      }
+      aria-label={t("live.recent")}
+    >
+      <div className={fit ? "-mb-[0.4em]" : "px-4"}>
+        <Heading>{t("live.recent")}</Heading>
+      </div>
+      <div ref={box} className={fit ? "h-[13.5em]" : "h-[200px]"}>
+        {size.w > 0 && (
+          <CircularGallery
+            key={key}
+            items={games}
+            getKey={({ m }) => m.id}
+            radius={radius}
+            itemWidth={cardW}
+            itemHeight={h}
+            perspective={perspective}
+            dwell={4}
+            turn={1.1}
+            scrollRotate={false}
+            aria-label={t("live.recent")}
+            renderItem={(g, i) => (
+              <ResultCard
+                m={g.m}
+                r={g.r}
+                nameOf={nameOf}
+                latest={i === 0}
+                fresh={fresh.has(g.m.id)}
+                width={cardW}
+              />
+            )}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ResultCard({
+  m,
+  r,
+  nameOf,
+  latest,
+  fresh,
+  width,
+}: {
+  m: Match;
+  r: Round;
+  nameOf: NameOf;
+  latest: boolean;
+  fresh: boolean;
+  width: number;
+}) {
+  const { t } = usePadel();
+  const a = m.scoreA as number;
+  const b = m.scoreB as number;
+  const total = a + b || 1;
+  const margin = Math.abs(a - b);
+  const stage = r.ko
+    ? t(koKey(r.ko))
+    : m.group !== undefined
+      ? `${groupName(t, m.group)} · ${t("t.round", { n: r.n })}`
+      : t("t.round", { n: r.n });
+  const row = (ids: readonly string[], score: number, won: boolean) => (
+    <div className="flex items-center gap-[0.6em]">
+      <span
+        className={`min-w-0 flex-1 truncate text-[1.15em] ${won ? "font-bold text-pd-ink" : "text-pd-muted"}`}
+      >
+        {sideNames(ids, nameOf)}
+      </span>
+      <span
+        className={`lv-num shrink-0 text-[2.3em] font-bold leading-none ${won ? "text-pd-accent" : "text-pd-faint"}`}
+      >
+        {score}
+      </span>
+    </div>
+  );
+  return (
+    <article
+      // Card text scales with the card, so it reads the same on a phone and a TV.
+      style={{ fontSize: width / 17 }}
+      className={`flex h-full w-full flex-col justify-between overflow-hidden rounded-[1.1em] border px-[1.1em] py-[0.9em] shadow-[var(--pd-shadow-lift)] ${
+        latest || fresh
+          ? "border-pd-accent/50 bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)]"
+          : "border-pd-line bg-pd-card"
+      }`}
+    >
+      <header className="flex items-center justify-between gap-[0.6em] text-[0.8em] font-semibold uppercase tracking-[0.12em] text-pd-muted">
+        <span className="truncate">
+          {t("t.court", { n: m.court })} · {stage}
+        </span>
+        {latest && (
+          <span className="lv-num shrink-0 rounded-full bg-pd-accent px-[0.7em] py-[0.15em] tracking-[0.14em] text-white">
+            {t("live.latest")}
+          </span>
+        )}
+      </header>
+      <div className="flex flex-col gap-[0.25em]">
+        {row(m.a, a, a > b)}
+        {row(m.b, b, b > a)}
+      </div>
+      <footer className="flex items-center gap-[0.7em]">
+        <div
+          className="flex h-[0.4em] flex-1 overflow-hidden rounded-full bg-pd-sunken"
+          aria-hidden
+        >
+          <div
+            className="h-full rounded-full bg-pd-accent"
+            style={{ width: `${(Math.max(a, b) / total) * 100}%` }}
+          />
+        </div>
+        <span className="lv-num shrink-0 text-[0.85em] font-bold text-pd-ink2">
+          {margin ? t("live.margin", { n: margin }) : t("live.draw")}
+        </span>
+      </footer>
+    </article>
+  );
+}
+
 /* ── highlights ────────────────────────────────────────────── */
 
-function Highlights({ x, lead, nameOf }: { x: Tournament; lead: ReturnType<typeof leaders>; nameOf: NameOf }) {
+/** `level` trims it to fit: 1 drops the stat tiles, 2 keeps two rows a list,
+    3 keeps only the wins list. */
+function Highlights({
+  x,
+  lead,
+  nameOf,
+  level = 0,
+}: {
+  x: Tournament;
+  lead: ReturnType<typeof leaders>;
+  nameOf: NameOf;
+  level?: number;
+}) {
   const { t } = usePadel();
   const pairs = isPairFormat(x.format);
   const empty = !lead.wins.length && !lead.pairs.length;
+  const rows = level >= 2 ? 2 : 3;
 
   return (
     <section className="min-h-0">
-      <Heading aside={lead.points ? t("live.pointsPlayed", { n: lead.points }) : undefined}>{t("live.highlights")}</Heading>
+      <Heading
+        aside={
+          lead.points ? t("live.pointsPlayed", { n: lead.points }) : undefined
+        }
+      >
+        {t("live.highlights")}
+      </Heading>
       {empty ? (
-        <p className="rounded-2xl border border-[var(--lv-rule)] px-[1.1em] py-[1em] text-[var(--lv-muted)]">{t("live.noHighlights")}</p>
+        <p className="rounded-2xl border border-[var(--lv-rule)] px-[1.1em] py-[1em] text-[var(--lv-muted)]">
+          {t("live.noHighlights")}
+        </p>
       ) : (
         <div className="flex flex-col gap-[1.1em]">
-          <LeaderList title={t(pairs ? "live.mostWinsPairs" : "live.mostWins")} rows={lead.wins} nameOf={nameOf} value={(l) => l.won} unit={t("live.wins")} />
-          <LeaderList title={t("live.bestPairs")} rows={lead.pairs} nameOf={nameOf} value={(l) => l.pointsFor} unit={t("live.pts")} />
+          <LeaderList
+            title={t(pairs ? "live.mostWinsPairs" : "live.mostWins")}
+            rows={lead.wins.slice(0, rows)}
+            nameOf={nameOf}
+            value={(l) => l.won}
+            unit={t("live.wins")}
+          />
+          {level < 3 && (
+            <LeaderList
+              title={t("live.bestPairs")}
+              rows={lead.pairs.slice(0, rows)}
+              nameOf={nameOf}
+              value={(l) => l.pointsFor}
+              unit={t("live.pts")}
+            />
+          )}
 
-          <div className="grid grid-cols-2 gap-[0.8em] border-t border-[var(--lv-rule)] pt-[1em]">
-            {lead.biggestWin && (
-              <div className="min-w-0">
-                <p className="text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">{t("live.biggestWin")}</p>
-                <p className="lv-num text-[2em] font-bold leading-tight text-[var(--pd-ball)]">+{lead.biggestWin.margin}</p>
-                <p className="line-clamp-2 text-[0.85em] text-pd-ink2 lg:truncate">
-                  {(() => {
-                    const m = lead.biggestWin.match;
-                    const aWon = (m.scoreA as number) > (m.scoreB as number);
-                    const w = aWon ? m.a : m.b;
-                    const l = aWon ? m.b : m.a;
-                    const ws = aWon ? m.scoreA : m.scoreB;
-                    const ls = aWon ? m.scoreB : m.scoreA;
-                    return (
-                      <>
-                        <span className="font-semibold text-pd-ink">{sideNames(w, nameOf)}</span> {ws}–{ls} {sideNames(l, nameOf)}
-                      </>
-                    );
-                  })()}
-                </p>
-              </div>
-            )}
-            {lead.streak && (
-              <div className="min-w-0">
-                <p className="text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">{t("live.streak")}</p>
-                <p className="lv-num text-[2em] font-bold leading-tight text-pd-ink">{lead.streak.count}</p>
-                <p className="line-clamp-2 text-[0.85em] text-pd-ink2 lg:truncate">
-                  <span className="font-semibold text-pd-ink">{sideNames(lead.streak.ids, nameOf)}</span> ·{" "}
-                  {t("live.streakN", { n: lead.streak.count })}
-                </p>
-              </div>
-            )}
-          </div>
+          {level < 1 && (lead.biggestWin || lead.streak) && (
+            <div className="grid grid-cols-2 gap-[0.8em] border-t border-[var(--lv-rule)] pt-[1em]">
+              {lead.biggestWin && (
+                <div className="min-w-0">
+                  <p className="text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">
+                    {t("live.biggestWin")}
+                  </p>
+                  <p className="lv-num text-[2em] font-bold leading-tight text-[var(--pd-ball)]">
+                    +{lead.biggestWin.margin}
+                  </p>
+                  <p className="line-clamp-2 text-[0.85em] text-pd-ink2 lg:truncate">
+                    {(() => {
+                      const m = lead.biggestWin.match;
+                      const aWon = (m.scoreA as number) > (m.scoreB as number);
+                      const w = aWon ? m.a : m.b;
+                      const l = aWon ? m.b : m.a;
+                      const ws = aWon ? m.scoreA : m.scoreB;
+                      const ls = aWon ? m.scoreB : m.scoreA;
+                      return (
+                        <>
+                          <span className="font-semibold text-pd-ink">
+                            {sideNames(w, nameOf)}
+                          </span>{" "}
+                          {ws}–{ls} {sideNames(l, nameOf)}
+                        </>
+                      );
+                    })()}
+                  </p>
+                </div>
+              )}
+              {lead.streak && (
+                <div className="min-w-0">
+                  <p className="text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">
+                    {t("live.streak")}
+                  </p>
+                  <p className="lv-num text-[2em] font-bold leading-tight text-pd-ink">
+                    {lead.streak.count}
+                  </p>
+                  <p className="line-clamp-2 text-[0.85em] text-pd-ink2 lg:truncate">
+                    <span className="font-semibold text-pd-ink">
+                      {sideNames(lead.streak.ids, nameOf)}
+                    </span>{" "}
+                    · {t("live.streakN", { n: lead.streak.count })}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -1039,21 +1656,31 @@ function LeaderList({
   if (!rows.length) return null;
   return (
     <div>
-      <p className="mb-[0.4em] text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">{title}</p>
+      <p className="mb-[0.4em] text-[0.75em] font-semibold uppercase tracking-[0.14em] text-[var(--lv-muted)]">
+        {title}
+      </p>
       <ol className="flex flex-col gap-[0.3em]">
         {rows.map((l, i) => (
           <li key={l.ids.join()} className="flex items-center gap-[0.6em]">
             <span
               className={`lv-num inline-flex h-[1.6em] w-[1.6em] shrink-0 items-center justify-center rounded-md text-[0.85em] font-bold ${
-                i === 0 ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]" : "bg-pd-ink/[0.07] text-pd-ink"
+                i === 0
+                  ? "bg-[var(--pd-ball)] text-[var(--pd-navy)]"
+                  : "bg-pd-ink/[0.07] text-pd-ink"
               }`}
             >
               {i + 1}
             </span>
-            <span className={`min-w-0 flex-1 truncate ${i === 0 ? "font-semibold text-pd-ink" : "text-pd-ink2"}`}>{sideNames(l.ids, nameOf)}</span>
+            <span
+              className={`min-w-0 flex-1 truncate ${i === 0 ? "font-semibold text-pd-ink" : "text-pd-ink2"}`}
+            >
+              {sideNames(l.ids, nameOf)}
+            </span>
             <span className="lv-num shrink-0 text-[1.15em] font-bold text-pd-ink">
               {value(l)}
-              <span className="ml-[0.2em] text-[0.7em] font-semibold text-[var(--lv-muted)]">{unit}</span>
+              <span className="ml-[0.2em] text-[0.7em] font-semibold text-[var(--lv-muted)]">
+                {unit}
+              </span>
             </span>
           </li>
         ))}

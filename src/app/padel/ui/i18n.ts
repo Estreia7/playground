@@ -410,6 +410,10 @@ const pt = {
   "live.fullscreen": "Ecrã inteiro",
   "live.noHighlights": "Os destaques aparecem com os primeiros resultados.",
   "live.updated": "Resultado novo",
+  "live.recent": "Últimos resultados",
+  "live.latest": "Último",
+  "live.margin": "+{n}",
+  "live.draw": "Empate",
 };
 
 export type Key = keyof typeof pt;
@@ -821,6 +825,10 @@ const en: Record<Key, string> = {
   "live.fullscreen": "Full screen",
   "live.noHighlights": "Highlights appear with the first results.",
   "live.updated": "New result",
+  "live.recent": "Latest results",
+  "live.latest": "Latest",
+  "live.margin": "+{n}",
+  "live.draw": "Draw",
 };
 
 export const DICTS: Record<Lang, Record<Key, string>> = { pt, en };
