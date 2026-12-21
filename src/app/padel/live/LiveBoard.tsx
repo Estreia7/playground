@@ -134,6 +134,13 @@ export function LiveBoard({ code }: { code: string }) {
       </Shell>
     );
   }
+  if (snap.state === "waiting") {
+    return (
+      <Shell>
+        <Notice title={t("live.waiting")} hint={t("live.waitingHint")} name={snap.name} />
+      </Shell>
+    );
+  }
   if (snap.state === "off") {
     return (
       <Shell>

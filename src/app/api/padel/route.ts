@@ -1,11 +1,14 @@
 import { applyAction, readClub } from "./store";
+import { requireOrganiser, unauthorized } from "./auth.ts";
 import type { Action } from "../../padel/core/actions.ts";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!(await requireOrganiser(request))) return unauthorized();
   return Response.json({ club: await readClub() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
+  if (!(await requireOrganiser(request))) return unauthorized();
   let action: Action;
   try {
     action = (await request.json()) as Action;

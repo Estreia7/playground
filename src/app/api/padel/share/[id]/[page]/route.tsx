@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { promises as fs } from "fs";
 import path from "path";
 import { readClub } from "../../../store.ts";
+import { requireOrganiser, unauthorized } from "../../../auth.ts";
 import { IMAGE_WIDTH, PAD, SIZE, paginate, type RoundBlock, type SharePage } from "../../../../../padel/share/paginate.ts";
 import { translate, type Key, type Lang } from "../../../../../padel/ui/i18n.ts";
 import type { Club, Match, Tournament } from "../../../../../padel/core/types.ts";
@@ -79,6 +80,7 @@ function loadAssets(): Promise<Assets> {
 type Ctx = { params: Promise<{ id: string; page: string }> };
 
 export async function GET(request: Request, ctx: Ctx) {
+  if (!(await requireOrganiser(request))) return unauthorized();
   const { id, page } = await ctx.params;
   const url = new URL(request.url);
   const lang: Lang = url.searchParams.get("lang") === "en" ? "en" : "pt";

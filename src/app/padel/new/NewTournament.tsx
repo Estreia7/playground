@@ -10,7 +10,8 @@ import { IconPencil } from "../ui/art";
 import { koKey } from "../ui/stage.ts";
 import { groupStageRounds, maxCourts, suggestedRounds, teamRounds } from "../core/schedule.ts";
 import { defaultShape, groupShapes, groupSizes, type GroupShape } from "../core/groups.ts";
-import { LIMITS, isPairFormat, type Format } from "../core/types.ts";
+import { LIMITS, VENUES, isPairFormat, type Format, type VenueId } from "../core/types.ts";
+import { IconPin } from "../ui/art";
 
 const POINT_PRESETS = [16, 21, 24, 32];
 const FORMATS: Format[] = ["americano", "mexicano", "teams", "groups"];
@@ -41,6 +42,10 @@ export function NewTournament() {
   // "Played before" can switch to fixing names instead of picking players.
   const [editingNames, setEditingNames] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [venue, setVenue] = useState<VenueId>(VENUES[0].id);
+  // Players confirm through their own link before the draw. Off for a game
+  // put together on the spot, with everyone already at the court.
+  const [confirm, setConfirm] = useState(true);
 
   const n = players.length;
   const pairs = isPairFormat(format);
@@ -139,6 +144,8 @@ export function NewTournament() {
       rounds,
       players,
       ...(format === "groups" && shape ? { groups: shape.groups, qualifiers: shape.qualifiers } : {}),
+      venue,
+      confirm,
     });
     if (r.ok && r.id) {
       setCreatedId(r.id);
@@ -151,8 +158,8 @@ export function NewTournament() {
   const openCreated = useCallback(() => {
     // ?share=1 opens the "send the matches" sheet on arrival: the whole point of
     // creating a tournament is to tell the group who plays whom.
-    if (createdId) router.push(`/padel/t/${createdId}?share=1`);
-  }, [createdId, router]);
+    if (createdId) router.push(confirm ? `/padel/t/${createdId}` : `/padel/t/${createdId}?share=1`);
+  }, [createdId, router, confirm]);
 
   // What the choices add up to, in one line.
   let summary = "";
@@ -209,6 +216,26 @@ export function NewTournament() {
               >
                 <span className={`block text-lg font-bold ${format === f ? "text-pd-accent" : ""}`}>{t(`format.${f}`)}</span>
                 <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
+              </button>
+            ))}
+          </div>
+        </Section>
+
+        <Section title={t("new.venue")}>
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" role="radiogroup" aria-label={t("new.venue")}>
+            {VENUES.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="radio"
+                aria-checked={venue === v.id}
+                onClick={() => setVenue(v.id)}
+                className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 text-left ${
+                  venue === v.id ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
+                }`}
+              >
+                <IconPin size={20} className={venue === v.id ? "text-pd-accent" : "text-pd-muted"} />
+                <span className={`text-base font-bold leading-tight ${venue === v.id ? "text-pd-accent" : ""}`}>{v.name}</span>
               </button>
             ))}
           </div>
@@ -478,6 +505,31 @@ export function NewTournament() {
           </>
         )}
 
+        {n >= LIMITS.minPlayers && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={confirm}
+            onClick={() => setConfirm((v) => !v)}
+            className="mb-6 flex w-full items-center gap-4 rounded-2xl border border-pd-line bg-pd-card p-4 text-left"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-bold">{t("new.confirm")}</span>
+              <span className="mt-0.5 block text-sm leading-snug text-pd-muted">
+                {confirm ? t("new.confirmOn") : t("new.confirmOff")}
+              </span>
+            </span>
+            <span
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${confirm ? "bg-pd-accent" : "bg-pd-line-strong"}`}
+              aria-hidden
+            >
+              <span
+                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${confirm ? "translate-x-[1.375rem]" : "translate-x-0.5"}`}
+              />
+            </span>
+          </button>
+        )}
+
         {error && (
           <p role="alert" className="mb-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
             {error}
@@ -491,7 +543,7 @@ export function NewTournament() {
             disabled={!!blocker || saving}
             className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
           >
-            {saving ? t("new.creating") : blocker || t("new.create")}
+            {saving ? t("new.creating") : blocker || t(confirm ? "new.createInvite" : "new.create")}
           </button>
         </div>
       </Page>

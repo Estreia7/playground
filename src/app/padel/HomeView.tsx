@@ -2,10 +2,10 @@
 
 import { usePadel } from "./ui/PadelProvider";
 import { BottomNav, LangToggle, Loading, Page, Section, TopBar } from "./ui/parts";
-import { CourtAction, CourtBackdrop, EmptyArt, IconPlus, IconTrophy, LogoTile } from "./ui/art";
+import { CourtAction, CourtBackdrop, EmptyArt, IconClock, IconPin, IconPlus, IconTrophy, LogoTile } from "./ui/art";
 import { TiltCard } from "./ui/TiltCard";
 import { progress, standings } from "./core/standings.ts";
-import type { Tournament } from "./core/types.ts";
+import { venueName, type Tournament } from "./core/types.ts";
 
 /* The home screen has one job — start a tournament — and one moment: the ball
    being rallied over the net on the card that does it. Everything else on the
@@ -13,6 +13,7 @@ import type { Tournament } from "./core/types.ts";
 
 export function HomeView() {
   const { club, t } = usePadel();
+  const pending = club?.tournaments.filter((x) => x.status === "pending") ?? [];
   const active = club?.tournaments.filter((x) => x.status === "active") ?? [];
   const finished = club?.tournaments.filter((x) => x.status === "finished") ?? [];
 
@@ -37,6 +38,17 @@ export function HomeView() {
           </div>
         ) : (
           <>
+            {pending.length > 0 && (
+              <Section title={t("home.pending")}>
+                <ul className="space-y-3">
+                  {pending.map((x, i) => (
+                    <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 }}>
+                      <TournamentCard tournament={x} />
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
             {active.length > 0 && (
               <Section title={t("home.active")}>
                 <ul className="space-y-3">
@@ -124,7 +136,21 @@ function TournamentCard({ tournament: x }: { tournament: Tournament }) {
         <span className="mt-0.5 block text-sm text-pd-muted">
           {t(`format.${x.format}`)} · {t("home.players", { n: x.playerIds.length })}
         </span>
-        {winner ? (
+        {venueName(x.venue) && (
+          <span className="mt-0.5 flex items-center gap-1 text-sm text-pd-muted">
+            <IconPin size={14} />
+            {venueName(x.venue)}
+          </span>
+        )}
+        {x.status === "pending" ? (
+          <span className="mt-3 flex items-center gap-2 text-base font-semibold text-pd-accent">
+            <IconClock size={18} />
+            {t("home.confirmed", {
+              n: x.playerIds.filter((id) => x.invites?.[id]?.acceptedAt).length,
+              total: x.playerIds.length,
+            })}
+          </span>
+        ) : winner ? (
           <span className="mt-3 flex items-center gap-2 text-base">
             <IconTrophy size={20} className="shrink-0 text-pd-accent" />
             <span className="truncate font-semibold text-pd-accent">{winner.ids.map(nameOf).join(" / ")}</span>

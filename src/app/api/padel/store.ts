@@ -72,6 +72,13 @@ export function applyAction(action: Action): Promise<Result> {
       rng: Math.random,
       newId: () => crypto.randomBytes(6).toString("base64url"),
       now: () => new Date().toISOString(),
+      // Invite links are secrets: 12 characters from 56, about 70 bits.
+      newToken: () => {
+        const abc = "23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+        let s = "";
+        for (let i = 0; i < 12; i++) s += abc[crypto.randomInt(abc.length)];
+        return s;
+      },
     });
     if (result.ok) {
       await writeClub(result.club);

@@ -242,6 +242,63 @@ export function IconLive(p: IconProps) {
   );
 }
 
+/** Two heads and shoulders: the club's players. */
+export function IconPeople(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.3a5.5 5.5 0 0 1 3 5.2" />
+    </Icon>
+  );
+}
+
+export function IconPhone(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M8.6 3.8 6.4 3.5a1.6 1.6 0 0 0-1.7 1C4 6.6 4.3 10.4 8 14.1s7.5 4 9.6 3.3a1.6 1.6 0 0 0 1-1.7l-.3-2.2a1.3 1.3 0 0 0-1-1.1l-2.3-.6a1.3 1.3 0 0 0-1.3.4l-.9 1a8.6 8.6 0 0 1-4.1-4.1l1-.9a1.3 1.3 0 0 0 .4-1.3l-.6-2.3a1.3 1.3 0 0 0-1.1-1Z" />
+    </Icon>
+  );
+}
+
+export function IconMail(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7.5 7.5 5.5 7.5-5.5" />
+    </Icon>
+  );
+}
+
+/** A speech bubble: send a message (WhatsApp). */
+export function IconChat(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 3.8a8.2 8.2 0 0 0-7 12.5L4 20l3.8-1a8.2 8.2 0 1 0 4.2-15.2Z" />
+      <path d="M9 10.5h.01M12 10.5h.01M15 10.5h.01" strokeWidth="2.4" />
+    </Icon>
+  );
+}
+
+/** A map pin: where it is played. */
+export function IconPin(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </Icon>
+  );
+}
+
+export function IconClock(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Icon>
+  );
+}
+
 /** Four corners pushed out: fill the screen. */
 export function IconExpand(p: IconProps) {
   return (

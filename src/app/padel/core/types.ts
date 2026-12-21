@@ -19,6 +19,24 @@ export interface Player {
   id: string;
   name: string;
   createdAt: string;
+  /** Contacts, for sending invites. Only the organiser ever sees them. */
+  phone?: string;
+  email?: string;
+}
+
+/** Where tournaments are played. A fixed list for now. */
+export const VENUES = [
+  { id: "padel-blu", name: "Padel Blu" },
+  { id: "albufeira-camping", name: "Albufeira Padel Camping" },
+] as const;
+export type VenueId = (typeof VENUES)[number]["id"];
+export const venueName = (id: string | undefined) => VENUES.find((v) => v.id === id)?.name;
+
+/** One player's invitation: the secret in their personal link, and when they
+    said yes. */
+export interface Invite {
+  token: string;
+  acceptedAt?: string;
 }
 
 export type Pair = [string, string];
@@ -64,7 +82,16 @@ export interface Tournament {
       groups it is the group rounds plus the knockout rounds to come. */
   plannedRounds: number;
   rounds: Round[];
-  status: "active" | "finished";
+  /** "pending": waiting for the players to confirm. Nothing is drawn yet; the
+      draw happens when the last one says yes, or when the organiser decides. */
+  status: "pending" | "active" | "finished";
+  /** Where it is played. Older tournaments don't have it. */
+  venue?: VenueId;
+  /** Confirmations, by player id. Older tournaments, and ones started without
+      asking, don't have them. */
+  invites?: Record<string, Invite>;
+  /** Groups format: how many groups to draw, kept until the draw. */
+  groupCount?: number;
   /** The public live screen: a short code for its link, and whether it is
       showing. The code is made the first time the screen is switched on and
       kept after that, so a link or QR code already handed out keeps working
@@ -90,4 +117,6 @@ export const LIMITS = {
   maxPointsTotal: 64,
   maxGames: 99,
   maxNameLength: 40,
+  maxEmailLength: 120,
+  maxPhoneLength: 24,
 } as const;

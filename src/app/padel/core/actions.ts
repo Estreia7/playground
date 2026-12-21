@@ -1,5 +1,5 @@
-import { LIMITS, isPairFormat } from "./types.ts";
-import type { Club, Format, Pair, Player, Scoring, Tournament } from "./types.ts";
+import { LIMITS, VENUES, isPairFormat } from "./types.ts";
+import type { Club, Format, Invite, Pair, Player, Scoring, Tournament, VenueId } from "./types.ts";
 import { drawGroups, knockoutRounds, refreshBracket, validShape } from "./groups.ts";
 import {
   americanoSchedule,
@@ -33,6 +33,9 @@ export type Action =
       /** Groups format: how many groups, and how many pairs go through from each. */
       groups?: number;
       qualifiers?: number;
+      venue?: VenueId;
+      /** Ask the players to confirm first: the draw waits for them. */
+      confirm?: boolean;
     }
   | { type: "setScore"; tournamentId: string; matchId: string; scoreA: number | null; scoreB: number | null }
   | { type: "nextRound"; tournamentId: string }
@@ -44,7 +47,15 @@ export type Action =
   | { type: "renamePlayer"; playerId: string; name: string }
   /** Two entries that are the same person (a typo made a second one): every
       match of `fromId` becomes `intoId`'s, and `fromId` is removed. */
-  | { type: "mergePlayers"; fromId: string; intoId: string };
+  | { type: "mergePlayers"; fromId: string; intoId: string }
+  /** Adds a player (no id) or changes one: name and contacts. Empty clears a contact. */
+  | { type: "savePlayer"; playerId?: string; name: string; phone?: string; email?: string }
+  /** A player saying yes through their personal link. */
+  | { type: "acceptInvite"; token: string }
+  /** The organiser marking someone as confirmed (they said yes in person), or not. */
+  | { type: "setConfirmed"; tournamentId: string; playerId: string; on: boolean }
+  /** The organiser drawing without waiting for everyone. */
+  | { type: "drawNow"; tournamentId: string };
 
 export type ErrorCode =
   | "badRequest"
@@ -63,7 +74,11 @@ export type ErrorCode =
   | "badName"
   | "badGroups"
   | "needWinner"
-  | "sameTournament";
+  | "sameTournament"
+  | "badPhone"
+  | "badEmail"
+  | "notPending"
+  | "pending";
 
 export type Result = { ok: true; club: Club; id?: string } | { ok: false; error: ErrorCode };
 
@@ -71,6 +86,9 @@ export interface Env {
   rng: Rng;
   newId: () => string;
   now: () => string;
+  /** Secrets for invite links. The server uses crypto; without it, tokens come
+      from `rng` (tests stay repeatable). */
+  newToken?: () => string;
 }
 
 const fail = (error: ErrorCode): Result => ({ ok: false, error });
@@ -105,6 +123,7 @@ export function apply(club: Club, action: Action, env: Env): Result {
     case "reopen": {
       const t = club.tournaments.find((x) => x.id === action.tournamentId);
       if (!t) return fail("notFound");
+      if (t.status === "pending") return fail("pending");
       const next: Tournament =
         action.type === "finish"
           ? { ...t, status: "finished", finishedAt: env.now() }
@@ -133,6 +152,25 @@ export function apply(club: Club, action: Action, env: Env): Result {
     }
     case "mergePlayers":
       return mergePlayers(club, action.fromId, action.intoId);
+    case "savePlayer":
+      return savePlayer(club, action, env);
+    case "acceptInvite":
+      return acceptInvite(club, action.token, env);
+    case "setConfirmed": {
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t) return fail("notFound");
+      if (t.status !== "pending" || !t.invites) return fail("notPending");
+      const inv = t.invites[action.playerId];
+      if (!inv || typeof action.on !== "boolean") return fail(inv ? "badRequest" : "notFound");
+      const next: Invite = action.on ? { ...inv, acceptedAt: inv.acceptedAt ?? env.now() } : { token: inv.token };
+      return settle(club, { ...t, invites: { ...t.invites, [action.playerId]: next } }, env);
+    }
+    case "drawNow": {
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t) return fail("notFound");
+      if (t.status !== "pending") return fail("notPending");
+      return { ok: true, club: replace(club, draw(t, env)), id: t.id };
+    }
     default:
       return fail("badRequest");
   }
@@ -192,6 +230,8 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
     return p.id;
   });
 
+  if (a.venue !== undefined && !VENUES.some((v) => v.id === a.venue)) return fail("badRequest");
+
   const t: Tournament = {
     id: env.newId(),
     name: cleanName(a.name) || defaultName(a.format, env.now()),
@@ -201,30 +241,143 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
     playerIds: ids,
     plannedRounds: a.rounds,
     rounds: [],
-    status: "active",
+    status: "pending",
     createdAt: env.now(),
   };
-
-  const teams: Pair[] = [];
-  if (isPairFormat(a.format)) for (let i = 0; i < ids.length; i += 2) teams.push([ids[i], ids[i + 1]]);
-
-  if (a.format === "teams") {
-    t.teams = teams;
-    t.rounds = teamsSchedule(teams, a.courts, env.rng, env.newId);
-    t.plannedRounds = t.rounds.length;
-  } else if (a.format === "groups") {
-    t.teams = teams;
-    t.groups = drawGroups(teams, shape.groups, env.rng);
+  if (a.venue) t.venue = a.venue;
+  // Pairs are who the organiser put together; groups are drawn later.
+  if (isPairFormat(a.format)) {
+    t.teams = [];
+    for (let i = 0; i < ids.length; i += 2) t.teams.push([ids[i], ids[i + 1]]);
+  }
+  if (a.format === "groups") {
+    t.groupCount = shape.groups;
     t.qualifiers = shape.qualifiers;
-    t.rounds = groupsSchedule(t.groups, a.courts, env.rng, env.newId);
-    t.plannedRounds = t.rounds.length + knockoutRounds(shape);
-  } else if (a.format === "americano") {
-    t.rounds = americanoSchedule(ids, a.courts, a.rounds, env.rng, env.newId);
-  } else {
-    t.rounds = [mexicanoRound(shuffle(ids, env.rng), a.courts, [], env.rng, env.newId)];
   }
 
-  return { ok: true, club: { ...club, players, tournaments: [t, ...club.tournaments] }, id: t.id };
+  let made: Tournament;
+  if (a.confirm) {
+    const taken = new Set(club.tournaments.flatMap((x) => Object.values(x.invites ?? {}).map((v) => v.token)));
+    const invites: Record<string, Invite> = {};
+    for (const id of ids) {
+      let token = newToken(env);
+      while (taken.has(token)) token = newToken(env);
+      taken.add(token);
+      invites[id] = { token };
+    }
+    made = { ...t, invites };
+  } else {
+    made = draw(t, env);
+  }
+  return { ok: true, club: { ...club, players, tournaments: [made, ...club.tournaments] }, id: made.id };
+}
+
+/** Makes the schedule and starts the tournament. */
+function draw(t: Tournament, env: Env): Tournament {
+  const out: Tournament = { ...t, status: "active", rounds: [] };
+  const ids = t.playerIds;
+  if (t.format === "teams") {
+    out.rounds = teamsSchedule(t.teams ?? [], t.courts, env.rng, env.newId);
+    out.plannedRounds = out.rounds.length;
+  } else if (t.format === "groups") {
+    const shape = { groups: t.groupCount ?? 1, qualifiers: t.qualifiers ?? 1 };
+    out.groups = drawGroups(t.teams ?? [], shape.groups, env.rng);
+    out.rounds = groupsSchedule(out.groups, t.courts, env.rng, env.newId);
+    out.plannedRounds = out.rounds.length + knockoutRounds(shape);
+  } else if (t.format === "americano") {
+    out.rounds = americanoSchedule(ids, t.courts, t.plannedRounds, env.rng, env.newId);
+  } else {
+    out.rounds = [mexicanoRound(shuffle(ids, env.rng), t.courts, [], env.rng, env.newId)];
+  }
+  return out;
+}
+
+/** Saves a changed tournament; if it was waiting and everyone has now said
+    yes, the draw happens in the same save. */
+function settle(club: Club, t: Tournament, env: Env): Result {
+  const everyone = t.status === "pending" && t.invites && t.playerIds.every((id) => t.invites?.[id]?.acceptedAt);
+  return { ok: true, club: replace(club, everyone ? draw(t, env) : t), id: t.id };
+}
+
+const TOKEN_ALPHABET = "23456789abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+export const INVITE_TOKEN_LENGTH = 12;
+
+function newToken(env: Env): string {
+  if (env.newToken) return env.newToken();
+  let s = "";
+  for (let i = 0; i < INVITE_TOKEN_LENGTH; i++) s += TOKEN_ALPHABET[Math.floor(env.rng() * TOKEN_ALPHABET.length)];
+  return s;
+}
+
+/** Finds whose link a token is. */
+export function findInvite(club: Club, token: string): { t: Tournament; playerId: string } | null {
+  if (typeof token !== "string" || token.length < 8 || token.length > 40) return null;
+  for (const t of club.tournaments) {
+    for (const [playerId, inv] of Object.entries(t.invites ?? {})) if (inv.token === token) return { t, playerId };
+  }
+  return null;
+}
+
+function acceptInvite(club: Club, token: string, env: Env): Result {
+  const found = findInvite(club, token);
+  if (!found) return fail("notFound");
+  const { t, playerId } = found;
+  const inv = t.invites![playerId];
+  // Saying yes twice keeps the first time; after the draw it changes nothing.
+  if (inv.acceptedAt || t.status !== "pending") return { ok: true, club, id: t.id };
+  return settle(club, { ...t, invites: { ...t.invites, [playerId]: { ...inv, acceptedAt: env.now() } } }, env);
+}
+
+/* Contacts. Phones keep digits, spaces and a leading +; a Portuguese number
+   typed without the country code gets it, since the WhatsApp link needs it. */
+export function cleanPhone(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return "";
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s) return "";
+  if (!/^\+?[\d\s().-]{6,}$/.test(s)) return null;
+  let digits = s.replace(/\D/g, "");
+  if (!s.startsWith("+") && digits.startsWith("00")) digits = digits.slice(2);
+  else if (!s.startsWith("+") && digits.length === 9 && /^[29]/.test(digits)) digits = "351" + digits;
+  if (digits.length < 8 || digits.length > 15) return null;
+  return "+" + digits;
+}
+
+export function cleanEmail(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return "";
+  if (typeof raw !== "string") return null;
+  const s = raw.trim().toLowerCase();
+  if (!s) return "";
+  if (s.length > LIMITS.maxEmailLength || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return null;
+  return s;
+}
+
+function savePlayer(club: Club, a: Extract<Action, { type: "savePlayer" }>, env: Env): Result {
+  const name = cleanName(a.name);
+  if (!name) return fail("badName");
+  const phone = cleanPhone(a.phone);
+  if (phone === null) return fail("badPhone");
+  const email = cleanEmail(a.email);
+  if (email === null) return fail("badEmail");
+  if (club.players.some((p) => p.id !== a.playerId && sameName(p.name, name))) return fail("nameTaken");
+  const contacts = (p: Player): Player => {
+    const out: Player = { ...p, name };
+    if (phone) out.phone = phone;
+    else delete out.phone;
+    if (email) out.email = email;
+    else delete out.email;
+    return out;
+  };
+  if (a.playerId === undefined) {
+    const p = contacts({ id: env.newId(), name, createdAt: env.now() });
+    return { ok: true, club: { ...club, players: [...club.players, p] }, id: p.id };
+  }
+  if (!club.players.some((p) => p.id === a.playerId)) return fail("notFound");
+  return {
+    ok: true,
+    club: { ...club, players: club.players.map((p) => (p.id === a.playerId ? contacts(p) : p)) },
+    id: a.playerId,
+  };
 }
 
 function defaultName(format: Format, iso: string): string {
@@ -267,6 +420,7 @@ function nextRound(club: Club, id: string, env: Env): Result {
   const t = club.tournaments.find((x) => x.id === id);
   if (!t || t.format !== "mexicano") return fail("notFound");
   if (t.status === "finished") return fail("finished");
+  if (t.status === "pending") return fail("pending");
   const last = t.rounds[t.rounds.length - 1];
   if (last && !roundComplete(t, last.n)) return fail("roundIncomplete");
   if (t.rounds.length >= LIMITS.maxRounds) return fail("allRoundsPlayed");
@@ -292,6 +446,7 @@ function mergePlayers(club: Club, fromId: string, intoId: string): Result {
       ? t
       : {
           ...t,
+          invites: t.invites && Object.fromEntries(Object.entries(t.invites).map(([id, v]) => [swap(id), v])),
           playerIds: t.playerIds.map(swap),
           teams: t.teams?.map(pair),
           groups: t.groups?.map((g) => g.map(pair)),
@@ -302,5 +457,18 @@ function mergePlayers(club: Club, fromId: string, intoId: string): Result {
           })),
         },
   );
-  return { ok: true, club: { ...club, players: club.players.filter((p) => p.id !== fromId), tournaments } };
+  // The one kept takes over any contact it was missing.
+  const from = club.players.find((p) => p.id === fromId)!;
+  const players = club.players
+    .filter((p) => p.id !== fromId)
+    .map((p) => {
+      if (p.id !== intoId) return p;
+      const kept: Player = { ...p };
+      const phone = p.phone ?? from.phone;
+      const email = p.email ?? from.email;
+      if (phone) kept.phone = phone;
+      if (email) kept.email = email;
+      return kept;
+    });
+  return { ok: true, club: { ...club, players, tournaments } };
 }

@@ -14,7 +14,17 @@ export type LiveSnapshot =
   /** The organiser switched the screen off. The page waits and comes back on
       by itself when it is switched on again. */
   | { state: "off"; name: string }
+  /** Still waiting for the players to confirm: nothing to show yet. */
+  | { state: "waiting"; name: string }
   | { state: "missing" };
+
+/** A tournament as public pages may see it: the invite links (each one a
+    player's secret) taken out. */
+export function publicTournament(t: Tournament): Tournament {
+  const { invites: _invites, ...rest } = t;
+  void _invites;
+  return rest;
+}
 
 /* ── leaders ───────────────────────────────────────────────── */
 

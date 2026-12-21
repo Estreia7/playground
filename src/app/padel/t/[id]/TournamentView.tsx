@@ -12,6 +12,7 @@ import { nextKnockout } from "../../core/groups.ts";
 import { isPairFormat, type Match, type Round, type Tournament } from "../../core/types.ts";
 import { groupName, koKey, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
+import { PendingView } from "./PendingView";
 
 type Tab = "games" | "table";
 
@@ -40,6 +41,7 @@ export function TournamentView() {
       </>
     );
   }
+  if (tournament.status === "pending") return <PendingView tournament={tournament} />;
   return <Loaded tournament={tournament} />;
 }
 

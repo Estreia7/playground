@@ -1,9 +1,15 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { Club } from "../core/types.ts";
 import type { Action } from "../core/actions.ts";
 import { translate, type Key, type Lang } from "./i18n.ts";
+import { Login } from "./Login";
+
+/* Pages anyone may open: the live screen and a player's invite link. They get
+   their own data from their own routes and never load the club. */
+const isPublic = (path: string) => path.startsWith("/padel/live") || path.startsWith("/padel/c/");
 
 /* One copy of the club for every padel screen. It is fetched once, refreshed
    every few seconds while the page is on screen (so the phone at court 2 sees
@@ -21,6 +27,7 @@ interface PadelCtx {
   setLang: (l: Lang) => void;
   t: (key: Key, vars?: Record<string, string | number>) => string;
   nameOf: (id: string) => string;
+  signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<PadelCtx | null>(null);
@@ -31,6 +38,9 @@ const REFRESH_MS = 8000;
 export function PadelProvider({ children }: { children: React.ReactNode }) {
   const [club, setClub] = useState<Club | null>(null);
   const [loadError, setLoadError] = useState(false);
+  // The server said "sign in first".
+  const [locked, setLocked] = useState(false);
+  const pub = isPublic(usePathname() ?? "");
   const [lang, setLangState] = useState<Lang>("pt");
   // Bumped by every save; a read that started before a save is stale.
   const generation = useRef(0);
@@ -57,7 +67,13 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
     const started = generation.current;
     try {
       const res = await fetch("/api/padel", { cache: "no-store" });
+      if (res.status === 401) {
+        setLocked(true);
+        setClub(null);
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
+      setLocked(false);
       const json = (await res.json()) as { club: Club };
       if (generation.current === started) setClub(json.club);
       setLoadError(false);
@@ -67,6 +83,7 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (pub) return;
     reload();
     const tick = () => {
       if (document.visibilityState === "visible") reload();
@@ -77,7 +94,7 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [reload]);
+  }, [reload, pub]);
 
   const act = useCallback(async (action: Action): Promise<ActResult> => {
     generation.current++;
@@ -87,6 +104,10 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(action),
       });
+      if (res.status === 401) {
+        setLocked(true);
+        return { ok: false, error: "unauthorized" };
+      }
       const json = (await res.json()) as { club?: Club; id?: string; error?: string };
       if (!res.ok || !json.club) return { ok: false, error: json.error ?? "server" };
       generation.current++;
@@ -95,6 +116,16 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
     } catch {
       return { ok: false, error: "network" };
     }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await fetch("/api/padel/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    }).catch(() => undefined);
+    setClub(null);
+    setLocked(true);
   }, []);
 
   const names = useMemo(() => new Map((club?.players ?? []).map((p) => [p.id, p.name])), [club]);
@@ -109,11 +140,25 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
       setLang,
       t: (key, vars) => translate(lang, key, vars),
       nameOf: (id) => names.get(id) ?? "?",
+      signOut,
     }),
-    [club, loadError, reload, act, lang, setLang, names],
+    [club, loadError, reload, act, lang, setLang, names, signOut],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {locked && !pub ? (
+        <Login
+          onSignedIn={() => {
+            setLocked(false);
+            reload();
+          }}
+        />
+      ) : (
+        children
+      )}
+    </Ctx.Provider>
+  );
 }
 
 export function usePadel(): PadelCtx {

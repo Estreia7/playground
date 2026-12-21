@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePadel } from "../ui/PadelProvider";
+import { LangToggle } from "../ui/parts";
+import { IconCheck, IconClock, IconLive, IconPin, LogoTile } from "../ui/art";
+import { groupName, roundTitle } from "../ui/stage.ts";
+import { isScored } from "../core/standings.ts";
+import type { InviteSnapshot } from "../core/invite.ts";
+import { isPairFormat, venueName, type Match, type Round } from "../core/types.ts";
+
+/* A player's invite. Before the draw: who is invited, who has said yes, and
+   the button to say yes. After it: the draw itself — groups, pairs, and every
+   match, the player's own first. It all updates live, so the page left open in
+   a pocket turns into the draw the moment the last player confirms. */
+
+type Ok = Extract<InviteSnapshot, { state: "ok" }>;
+
+export function InviteView({ token }: { token: string }) {
+  const { t } = usePadel();
+  const [snap, setSnap] = useState<InviteSnapshot | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let source: EventSource | null = null;
+    let poll: number | undefined;
+    const load = () =>
+      fetch(`/api/padel/invite/${encodeURIComponent(token)}`, { cache: "no-store" })
+        .then((r) => r.json() as Promise<InviteSnapshot>)
+        .then(setSnap)
+        .catch(() => setFailed(true));
+    if (typeof EventSource === "undefined") {
+      load();
+      poll = window.setInterval(load, 5000);
+    } else {
+      source = new EventSource(`/api/padel/invite/${encodeURIComponent(token)}/stream`);
+      source.onmessage = (e) => {
+        try {
+          setSnap(JSON.parse(e.data) as InviteSnapshot);
+          setFailed(false);
+        } catch {
+          // half a message; the next one is whole
+        }
+      };
+      source.onerror = () => {
+        // The browser reconnects by itself; only say so if nothing ever came.
+        setSnap((s) => {
+          if (!s) setFailed(true);
+          return s;
+        });
+      };
+    }
+    return () => {
+      source?.close();
+      window.clearInterval(poll);
+    };
+  }, [token]);
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-xl px-4 pb-16">
+      <header className="flex items-center gap-3 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <LogoTile size={36} />
+        <span className="flex-1 text-lg font-bold tracking-tight">{t("appName")}</span>
+        <LangToggle />
+      </header>
+      {!snap ? (
+        <p className="py-20 text-center text-pd-muted">{failed ? t("error.load") : t("loading")}</p>
+      ) : snap.state === "missing" ? (
+        <div className="py-20 text-center">
+          <h1 className="text-2xl font-bold">{t("invite.missing")}</h1>
+          <p className="mt-2 text-pd-muted">{t("invite.missingHint")}</p>
+        </div>
+      ) : (
+        <Invite snap={snap} token={token} onSnap={setSnap} />
+      )}
+    </div>
+  );
+}
+
+function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: InviteSnapshot) => void }) {
+  const { t, lang } = usePadel();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const x = snap.tournament;
+  const name = (id: string) => snap.names[id] ?? "?";
+  const me = snap.me;
+  const mine = snap.confirmed[me];
+  const done = Object.values(snap.confirmed).filter(Boolean).length;
+  const total = x.playerIds.length;
+  const drawn = x.status !== "pending";
+  const venue = venueName(x.venue);
+  const pairs = isPairFormat(x.format);
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString(lang === "pt" ? "pt-PT" : "en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+  async function accept() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/padel/invite/${encodeURIComponent(token)}`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      onSnap((await res.json()) as InviteSnapshot);
+    } catch {
+      setError(t("err.network"));
+    }
+    setBusy(false);
+  }
+
+  const person = (id: string) => {
+    const at = snap.confirmed[id];
+    return (
+      <li key={id} className={`flex items-center gap-3 px-4 py-3 ${id === me ? "bg-pd-accent-soft/60" : ""}`}>
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${at ? "bg-pd-good/15 text-pd-good" : "bg-pd-sunken text-pd-faint"}`}
+          aria-hidden
+        >
+          {at ? <IconCheck size={16} /> : <IconClock size={16} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">
+            {name(id)}
+            {id === me && <span className="ml-1.5 text-sm font-normal text-pd-accent">{t("invite.you")}</span>}
+          </span>
+          <span className={`block text-sm ${at ? "text-pd-good" : "text-pd-muted"}`}>
+            {at ? t("invite.confirmedAt", { when: when(at) }) : t("invite.waiting")}
+          </span>
+        </span>
+      </li>
+    );
+  };
+
+  return (
+    <main>
+      <section className="overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
+        <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">
+          {drawn ? t("invite.drawnTitle") : t("invite.hello", { name: name(me).split(" ")[0] })}
+        </p>
+        <h1 className="mt-1 text-balance text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
+        <p className="mt-2 text-pd-ink2">
+          {t(`format.${x.format}`)} · {t("home.players", { n: total })}
+        </p>
+        {venue && (
+          <p className="mt-1 flex items-center gap-1.5 font-semibold">
+            <IconPin size={18} className="text-pd-accent" />
+            {venue}
+          </p>
+        )}
+
+        {!drawn &&
+          (mine ? (
+            <p className="mt-5 flex items-center gap-2 rounded-2xl bg-pd-good/10 px-4 py-3 font-semibold text-pd-good">
+              <IconCheck size={20} />
+              {t("invite.youConfirmed", { when: when(mine) })}
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={accept}
+              disabled={busy}
+              className="mt-5 min-h-14 w-full rounded-2xl bg-pd-accent text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(53,99,233,0.9)] active:brightness-95 disabled:opacity-60"
+            >
+              {busy ? t("invite.confirming") : t("invite.accept")}
+            </button>
+          ))}
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-pd-danger">
+            {error}
+          </p>
+        )}
+        {drawn && snap.live && (
+          <Link
+            href={`/padel/live/${snap.live}`}
+            className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pd-ink font-bold text-pd-on-ink active:bg-pd-ink-press"
+          >
+            <IconLive size={18} />
+            {t("invite.watchLive")}
+          </Link>
+        )}
+      </section>
+
+      {!drawn && (
+        <>
+          <div className="mt-4 rounded-2xl border border-pd-line bg-pd-card p-4">
+            <p className="font-semibold">{t("invite.howTitle")}</p>
+            <p className="mt-1 text-sm leading-snug text-pd-muted">{t("invite.how")}</p>
+            <p className="mt-3 text-2xl font-bold tabular-nums">
+              {done}
+              <span className="text-base text-pd-faint">/{total}</span>
+              <span className="ml-2 text-sm font-normal text-pd-muted">{t("invite.confirmedCount")}</span>
+            </p>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-pd-sunken">
+              <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(done / total) * 100}%` }} />
+            </div>
+          </div>
+
+          <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">
+            {pairs ? t("invite.pairs") : t("invite.players")}
+          </h2>
+          {pairs ? (
+            <div className="space-y-3">
+              {(x.teams ?? []).map((pair, i) => (
+                <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
+                  <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
+                    {t("new.team", { n: i + 1 })}
+                  </p>
+                  <ul className="divide-y divide-pd-line">{pair.map(person)}</ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(person)}</ul>
+          )}
+        </>
+      )}
+
+      {drawn && <Draw snap={snap} />}
+    </main>
+  );
+}
+
+/** The draw: groups (if any), the player's own matches, then everything. */
+function Draw({ snap }: { snap: Ok }) {
+  const { t } = usePadel();
+  const x = snap.tournament;
+  const name = (id: string) => snap.names[id] ?? "?";
+  const side = (ids: readonly string[]) => ids.map(name).join(" / ");
+  const has = (m: Match) => m.a.includes(snap.me) || m.b.includes(snap.me);
+  const mine = x.rounds.flatMap((r) => r.matches.filter(has).map((m) => ({ m, r })));
+
+  const match = (m: Match, r: Round, showRound: boolean) => {
+    const scored = isScored(m);
+    const aWon = scored && (m.scoreA as number) > (m.scoreB as number);
+    const bWon = scored && (m.scoreB as number) > (m.scoreA as number);
+    const line = (ids: readonly string[], score: number | null, won: boolean) => (
+      <div className="flex items-center gap-2">
+        <span className={`min-w-0 flex-1 ${won ? "font-bold" : ""} ${ids.includes(snap.me) ? "text-pd-accent" : ""}`}>{side(ids)}</span>
+        <span className={`w-8 text-right text-lg font-bold tabular-nums ${won ? "text-pd-accent" : "text-pd-faint"}`}>{score ?? "–"}</span>
+      </div>
+    );
+    return (
+      <li key={m.id} className={`rounded-xl border px-4 py-3 ${has(m) ? "border-pd-accent/40 bg-pd-accent-soft/40" : "border-pd-line bg-pd-card"}`}>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-pd-muted">
+          {showRound && <>{roundTitle(t, r)} · </>}
+          {t("t.court", { n: m.court })}
+          {m.group !== undefined && <> · {groupName(t, m.group)}</>}
+        </p>
+        <div className="space-y-0.5">
+          {line(m.a, m.scoreA, aWon)}
+          {line(m.b, m.scoreB, bWon)}
+        </div>
+      </li>
+    );
+  };
+
+  return (
+    <>
+      {x.groups && (
+        <>
+          <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("t.groupStage")}</h2>
+          <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2">
+            {x.groups.map((g, i) => (
+              <div key={i} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
+                <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-sm font-bold">{groupName(t, i)}</p>
+                <ul className="divide-y divide-pd-line">
+                  {g.map((pair) => (
+                    <li key={pair.join()} className={`px-4 py-2.5 ${pair.includes(snap.me) ? "font-semibold text-pd-accent" : ""}`}>
+                      {side(pair)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {mine.length > 0 && (
+        <>
+          <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("invite.yourGames")}</h2>
+          <ul className="space-y-2">{mine.map(({ m, r }) => match(m, r, true))}</ul>
+        </>
+      )}
+
+      <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("invite.allGames")}</h2>
+      <div className="space-y-5">
+        {x.rounds.map((r) => (
+          <section key={r.n}>
+            <p className="mb-2 font-bold">{roundTitle(t, r)}</p>
+            <ul className="space-y-2">{r.matches.map((m) => match(m, r, false))}</ul>
+            {r.byes.length > 0 && !isPairFormat(x.format) && (
+              <p className="mt-2 text-sm text-pd-muted">
+                {t("t.resting")}: {r.byes.map(name).join(", ")}
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}

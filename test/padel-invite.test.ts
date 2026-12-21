@@ -1,0 +1,111 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { EMPTY_CLUB, type Club } from "../src/app/padel/core/types.ts";
+import { apply, cleanPhone, type Action, type Env } from "../src/app/padel/core/actions.ts";
+import { rngFromSeed } from "../src/app/padel/core/schedule.ts";
+import { inviteSnapshot } from "../src/app/padel/core/invite.ts";
+import { publicTournament } from "../src/app/padel/core/live.ts";
+
+let clock = 0;
+function env(seed = 1): Env {
+  let n = 0;
+  return { rng: rngFromSeed(seed), newId: () => "id" + ++n, now: () => `2026-12-21T20:00:${String(++clock % 60).padStart(2, "0")}.000Z` };
+}
+const e = env();
+function ok(r: ReturnType<typeof apply>): Club {
+  assert.ok(r.ok, "action failed: " + JSON.stringify(r));
+  if (!r.ok) throw new Error();
+  return r.club;
+}
+const run = (club: Club, a: Action) => ok(apply(club, a, e));
+const create = (over: Partial<Extract<Action, { type: "createTournament" }>> = {}) =>
+  run(EMPTY_CLUB, {
+    type: "createTournament",
+    name: "Natal",
+    format: "americano",
+    scoring: { kind: "points", total: 24 },
+    courts: 1,
+    rounds: 3,
+    players: ["Ana", "Bia", "Rui", "Zé"],
+    venue: "padel-blu",
+    confirm: true,
+    ...over,
+  });
+
+test("with confirmation on, nothing is drawn and everyone gets their own link", () => {
+  const club = create();
+  const t = club.tournaments[0];
+  assert.equal(t.status, "pending");
+  assert.equal(t.rounds.length, 0);
+  assert.equal(t.venue, "padel-blu");
+  const tokens = t.playerIds.map((id) => t.invites![id].token);
+  assert.equal(new Set(tokens).size, 4);
+  assert.ok(tokens.every((s) => s.length >= 12));
+});
+
+test("the last yes draws the tournament; a second yes keeps the first time", () => {
+  let club = create();
+  const t0 = club.tournaments[0];
+  const [a, b, c, d] = t0.playerIds.map((id) => t0.invites![id].token);
+  club = run(club, { type: "acceptInvite", token: a });
+  const first = club.tournaments[0].invites![t0.playerIds[0]].acceptedAt;
+  assert.ok(first);
+  club = run(club, { type: "acceptInvite", token: a });
+  assert.equal(club.tournaments[0].invites![t0.playerIds[0]].acceptedAt, first);
+  club = run(club, { type: "acceptInvite", token: b });
+  club = run(club, { type: "acceptInvite", token: c });
+  assert.equal(club.tournaments[0].status, "pending");
+  club = run(club, { type: "acceptInvite", token: d });
+  assert.equal(club.tournaments[0].status, "active");
+  assert.equal(club.tournaments[0].rounds.length, 3);
+  assert.equal(apply(club, { type: "acceptInvite", token: "nope-not-a-token" }, e).ok, false);
+});
+
+test("the organiser can confirm for someone, or draw without waiting", () => {
+  let club = create({ format: "groups", players: ["A", "B", "C", "D", "E", "F", "G", "H"], groups: 1, qualifiers: 2, courts: 2 });
+  const t = club.tournaments[0];
+  assert.deepEqual(t.teams?.length, 4);
+  club = run(club, { type: "setConfirmed", tournamentId: t.id, playerId: t.playerIds[0], on: true });
+  assert.ok(club.tournaments[0].invites![t.playerIds[0]].acceptedAt);
+  club = run(club, { type: "drawNow", tournamentId: t.id });
+  const drawn = club.tournaments[0];
+  assert.equal(drawn.status, "active");
+  assert.equal(drawn.groups?.length, 1);
+  assert.ok(drawn.rounds.length > 0);
+  assert.equal(apply(club, { type: "drawNow", tournamentId: t.id }, e).ok, false);
+});
+
+test("public views never carry anyone's link or contacts", () => {
+  let club = create();
+  const t = club.tournaments[0];
+  club = run(club, { type: "savePlayer", playerId: t.playerIds[1], name: "Bia", phone: "912 345 678", email: "bia@x.pt" });
+  const token = t.invites![t.playerIds[0]].token;
+  const snap = inviteSnapshot(club, token);
+  assert.equal(snap.state, "ok");
+  const text = JSON.stringify(snap);
+  for (const id of t.playerIds) assert.ok(!text.includes(t.invites![id].token), "token leaked");
+  assert.ok(!text.includes("912") && !text.includes("bia@x.pt"), "contact leaked");
+  assert.equal(snap.state === "ok" && snap.me, t.playerIds[0]);
+  assert.ok(!JSON.stringify(publicTournament(t)).includes(token));
+  assert.equal(inviteSnapshot(club, "wrongwrongwrong").state, "missing");
+});
+
+test("contacts are cleaned and checked", () => {
+  assert.equal(cleanPhone("912 345 678"), "+351912345678");
+  assert.equal(cleanPhone("+44 7700 900123"), "+447700900123");
+  assert.equal(cleanPhone("0034 600 111 222"), "+34600111222");
+  assert.equal(cleanPhone("abc"), null);
+  assert.equal(cleanPhone(""), "");
+  let club = run(EMPTY_CLUB, { type: "savePlayer", name: "Ana", phone: "", email: "ANA@Mail.pt " });
+  assert.equal(club.players[0].email, "ana@mail.pt");
+  assert.equal(apply(club, { type: "savePlayer", name: "Bia", email: "not-an-email" }, e).ok, false);
+  assert.equal(apply(club, { type: "savePlayer", name: "ana" }, e).ok, false);
+  club = run(club, { type: "savePlayer", playerId: club.players[0].id, name: "Ana", email: "" });
+  assert.equal(club.players[0].email, undefined);
+});
+
+test("without confirmation the tournament is drawn at once, as before", () => {
+  const club = create({ confirm: false });
+  assert.equal(club.tournaments[0].status, "active");
+  assert.equal(club.tournaments[0].invites, undefined);
+});
