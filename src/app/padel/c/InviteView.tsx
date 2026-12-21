@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePadel } from "../ui/PadelProvider";
 import { LangToggle } from "../ui/parts";
 import { IconCheck, IconClock, IconLive, IconPin, LogoTile } from "../ui/art";
 import { When } from "../ui/When";
+import { DrawReveal } from "./DrawReveal";
 import { groupName, roundTitle } from "../ui/stage.ts";
 import { isScored } from "../core/standings.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
@@ -17,6 +18,24 @@ import { isPairFormat, venueName, type Match, type Round } from "../core/types.t
    a pocket turns into the draw the moment the last player confirms. */
 
 type Ok = Extract<InviteSnapshot, { state: "ok" }>;
+
+/* Whether this phone has already watched the draw on this link. Kept on the
+   device; where storage is blocked it simply plays again next visit. */
+const seenKey = (token: string) => `padel-draw-seen:${token}`;
+function hasSeen(token: string) {
+  try {
+    return localStorage.getItem(seenKey(token)) !== null;
+  } catch {
+    return false;
+  }
+}
+function markSeen(token: string) {
+  try {
+    localStorage.setItem(seenKey(token), "1");
+  } catch {
+    // private browsing; the state below still closes it for this visit
+  }
+}
 
 export function InviteView({ token }: { token: string }) {
   const { t } = usePadel();
@@ -90,6 +109,13 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
   const done = Object.values(snap.confirmed).filter(Boolean).length;
   const total = x.playerIds.length;
   const drawn = x.status !== "pending";
+  // Worked out while rendering, so the draw is never glimpsed before its show.
+  const [seen, setSeen] = useState(() => hasSeen(token));
+  const revealing = x.status === "active" && !seen;
+  const endReveal = useCallback(() => {
+    markSeen(token);
+    setSeen(true);
+  }, [token]);
   const venue = venueName(x.venue);
   const pairs = isPairFormat(x.format);
   const when = (iso: string) =>
@@ -138,94 +164,106 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
   };
 
   return (
-    <main>
-      <section className="overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
-        <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">
-          {drawn ? t("invite.drawnTitle") : t("invite.hello", { name: name(me).split(" ")[0] })}
-        </p>
-        <h1 className="mt-1 text-balance text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
-        <p className="mt-2 text-pd-ink2">
-          {t(`format.${x.format}`)} · {t("home.players", { n: total })}
-        </p>
-        {venue && (
-          <p className="mt-1 flex items-center gap-1.5 font-semibold">
-            <IconPin size={18} className="text-pd-accent" />
-            {venue}
+    <>
+      {revealing && <DrawReveal snap={snap} onDone={endReveal} />}
+      <main inert={revealing}>
+        <section className="overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
+          <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">
+            {drawn ? t("invite.drawnTitle") : t("invite.hello", { name: name(me).split(" ")[0] })}
           </p>
-        )}
-        <div className="mt-1">
-          <When date={x.date} time={x.time} arrive={x.status !== "finished"} />
-        </div>
-
-        {!drawn &&
-          (mine ? (
-            <p className="mt-5 flex items-center gap-2 rounded-2xl bg-pd-good/10 px-4 py-3 font-semibold text-pd-good">
-              <IconCheck size={20} />
-              {t("invite.youConfirmed", { when: when(mine) })}
-            </p>
-          ) : (
-            <button
-              type="button"
-              onClick={accept}
-              disabled={busy}
-              className="mt-5 min-h-14 w-full rounded-2xl bg-pd-accent text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(53,99,233,0.9)] active:brightness-95 disabled:opacity-60"
-            >
-              {busy ? t("invite.confirming") : t("invite.accept")}
-            </button>
-          ))}
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-pd-danger">
-            {error}
+          <h1 className="mt-1 text-balance text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
+          <p className="mt-2 text-pd-ink2">
+            {t(`format.${x.format}`)} · {t("home.players", { n: total })}
           </p>
-        )}
-        {drawn && snap.live && (
-          <Link
-            href={`/padel/live/${snap.live}`}
-            className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pd-ink font-bold text-pd-on-ink active:bg-pd-ink-press"
-          >
-            <IconLive size={18} />
-            {t("invite.watchLive")}
-          </Link>
-        )}
-      </section>
-
-      {!drawn && (
-        <>
-          <div className="mt-4 rounded-2xl border border-pd-line bg-pd-card p-4">
-            <p className="font-semibold">{t("invite.howTitle")}</p>
-            <p className="mt-1 text-sm leading-snug text-pd-muted">{t("invite.how")}</p>
-            <p className="mt-3 text-2xl font-bold tabular-nums">
-              {done}
-              <span className="text-base text-pd-faint">/{total}</span>
-              <span className="ml-2 text-sm font-normal text-pd-muted">{t("invite.confirmedCount")}</span>
+          {venue && (
+            <p className="mt-1 flex items-center gap-1.5 font-semibold">
+              <IconPin size={18} className="text-pd-accent" />
+              {venue}
             </p>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-pd-sunken">
-              <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(done / total) * 100}%` }} />
-            </div>
+          )}
+          <div className="mt-1">
+            <When date={x.date} time={x.time} arrive={x.status !== "finished"} />
           </div>
 
-          <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">
-            {pairs ? t("invite.pairs") : t("invite.players")}
-          </h2>
-          {pairs ? (
-            <div className="space-y-3">
-              {(x.teams ?? []).map((pair, i) => (
-                <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
-                  <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
-                    {t("new.team", { n: i + 1 })}
-                  </p>
-                  <ul className="divide-y divide-pd-line">{pair.map(person)}</ul>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(person)}</ul>
+          {!drawn &&
+            (mine ? (
+              <p className="mt-5 flex items-center gap-2 rounded-2xl bg-pd-good/10 px-4 py-3 font-semibold text-pd-good">
+                <IconCheck size={20} />
+                {t("invite.youConfirmed", { when: when(mine) })}
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={accept}
+                disabled={busy}
+                className="mt-5 min-h-14 w-full rounded-2xl bg-pd-accent text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(53,99,233,0.9)] active:brightness-95 disabled:opacity-60"
+              >
+                {busy ? t("invite.confirming") : t("invite.accept")}
+              </button>
+            ))}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-pd-danger">
+              {error}
+            </p>
           )}
-        </>
-      )}
+          {drawn && snap.live && (
+            <Link
+              href={`/padel/live/${snap.live}`}
+              className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pd-ink font-bold text-pd-on-ink active:bg-pd-ink-press"
+            >
+              <IconLive size={18} />
+              {t("invite.watchLive")}
+            </Link>
+          )}
+          {x.status === "active" && (
+            <button
+              type="button"
+              onClick={() => setSeen(false)}
+              className="mt-3 min-h-11 w-full rounded-xl text-sm font-semibold text-pd-accent active:bg-pd-accent-soft"
+            >
+              {t("reveal.again")}
+            </button>
+          )}
+        </section>
 
-      {drawn && <Draw snap={snap} />}
-    </main>
+        {!drawn && (
+          <>
+            <div className="mt-4 rounded-2xl border border-pd-line bg-pd-card p-4">
+              <p className="font-semibold">{t("invite.howTitle")}</p>
+              <p className="mt-1 text-sm leading-snug text-pd-muted">{t("invite.how")}</p>
+              <p className="mt-3 text-2xl font-bold tabular-nums">
+                {done}
+                <span className="text-base text-pd-faint">/{total}</span>
+                <span className="ml-2 text-sm font-normal text-pd-muted">{t("invite.confirmedCount")}</span>
+              </p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-pd-sunken">
+                <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(done / total) * 100}%` }} />
+              </div>
+            </div>
+
+            <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">
+              {pairs ? t("invite.pairs") : t("invite.players")}
+            </h2>
+            {pairs ? (
+              <div className="space-y-3">
+                {(x.teams ?? []).map((pair, i) => (
+                  <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
+                    <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
+                      {t("new.team", { n: i + 1 })}
+                    </p>
+                    <ul className="divide-y divide-pd-line">{pair.map(person)}</ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(person)}</ul>
+            )}
+          </>
+        )}
+
+        {drawn && <Draw snap={snap} />}
+      </main>
+    </>
   );
 }
 
