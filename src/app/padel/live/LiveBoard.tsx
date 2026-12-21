@@ -403,12 +403,12 @@ function Board({
       {fit ? (
         <>
           <Pages pages={pages} />
-          <Recent x={x} nameOf={nameOf} fresh={freshSet} fit />
+          <Recent x={x} nameOf={nameOf} fit />
         </>
       ) : (
         <main className="relative flex flex-col gap-8 px-4 pb-10 pt-4">
           {court}
-          <Recent x={x} nameOf={nameOf} fresh={freshSet} fit={false} />
+          <Recent x={x} nameOf={nameOf} fit={false} />
           {groupsFmt ? (
             <>
               <GroupTables x={x} nameOf={nameOf} />
@@ -1364,16 +1364,14 @@ function BracketMatch({
 
 /* ── latest results ────────────────────────────────────────── */
 
-/** The last six scores saved, on a ring that turns one game at a time. */
+/** The last six scores saved, on a ring that keeps turning slowly. */
 function Recent({
   x,
   nameOf,
-  fresh,
   fit,
 }: {
   x: Tournament;
   nameOf: NameOf;
-  fresh: Set<string>;
   fit: boolean;
 }) {
   const { t } = usePadel();
@@ -1403,7 +1401,7 @@ function Recent({
     cardH * 1.9,
     size.w / (narrow ? 1.4 : n >= 3 ? 3.1 : 1.6),
   );
-  const h = Math.min(cardH, cardW / 1.6);
+  const h = Math.min(cardH, cardW / 1.3);
   const radius = n >= 3 ? (cardW * 0.58) / Math.sin(Math.PI / n) : cardW * 0.6;
   // A long lens: the front card grows only a little and its neighbours stay readable.
   const perspective = radius * 7;
@@ -1422,7 +1420,7 @@ function Recent({
       <div className={fit ? "-mb-[0.4em]" : "px-4"}>
         <Heading>{t("live.recent")}</Heading>
       </div>
-      <div ref={box} className={fit ? "h-[13.5em]" : "h-[200px]"}>
+      <div ref={box} className={`lv-ring ${fit ? "h-[13.5em]" : "h-[240px]"}`}>
         {size.w > 0 && (
           <CircularGallery
             key={key}
@@ -1432,17 +1430,18 @@ function Recent({
             itemWidth={cardW}
             itemHeight={h}
             perspective={perspective}
-            dwell={4}
-            turn={1.1}
+            // Always turning, slowly: about eight seconds a game, a minute a lap.
+            autoRotateSpeed={-0.12}
             scrollRotate={false}
             aria-label={t("live.recent")}
-            renderItem={(g, i) => (
+            renderItem={(g, i, facing) => (
               <ResultCard
                 m={g.m}
                 r={g.r}
                 nameOf={nameOf}
                 latest={i === 0}
-                fresh={fresh.has(g.m.id)}
+                index={i}
+                facing={facing}
                 width={cardW}
               />
             )}
@@ -1458,14 +1457,18 @@ function ResultCard({
   r,
   nameOf,
   latest,
-  fresh,
+  index,
+  facing,
   width,
 }: {
   m: Match;
   r: Round;
   nameOf: NameOf;
   latest: boolean;
-  fresh: boolean;
+  /** Place in the list, newest 0: picks the card's shade of blue. */
+  index: number;
+  /** 1 at the front of the ring, 0 at the back: the glow follows it. */
+  facing: number;
   width: number;
 }) {
   const { t } = usePadel();
@@ -1481,52 +1484,55 @@ function ResultCard({
   const row = (ids: readonly string[], score: number, won: boolean) => (
     <div className="flex items-center gap-[0.6em]">
       <span
-        className={`min-w-0 flex-1 truncate text-[1.15em] ${won ? "font-bold text-pd-ink" : "text-pd-muted"}`}
+        className={`line-clamp-2 min-w-0 flex-1 break-words text-[1.05em] leading-tight ${won ? "font-bold" : "lv-rc__muted"}`}
       >
         {sideNames(ids, nameOf)}
       </span>
       <span
-        className={`lv-num shrink-0 text-[2.3em] font-bold leading-none ${won ? "text-pd-accent" : "text-pd-faint"}`}
+        className={`lv-num shrink-0 text-[2.3em] font-bold leading-none ${won ? "lv-rc__score" : "lv-rc__lost"}`}
       >
         {score}
       </span>
     </div>
   );
+  const glow = facing ** 4;
   return (
     <article
       // Card text scales with the card, so it reads the same on a phone and a TV.
-      style={{ fontSize: width / 17 }}
-      className={`flex h-full w-full flex-col justify-between overflow-hidden rounded-[1.1em] border px-[1.1em] py-[0.9em] shadow-[var(--pd-shadow-lift)] ${
-        latest || fresh
-          ? "border-pd-accent/50 bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)]"
-          : "border-pd-line bg-pd-card"
-      }`}
+      style={{
+        fontSize: width / 18,
+        // The card nearest the front lifts off the page in a glow of its own blue.
+        ["--rc-glow" as string]: `0 ${0.8 * glow}em ${1.6 * glow}em -0.3em color-mix(in srgb, var(--rc) ${Math.round(60 * glow)}%, transparent)`,
+        ["--rc-delay" as string]: `${index * 1.15}s`,
+      }}
+      className={`lv-rc lv-rc--${index % 6} flex h-full w-full flex-col justify-between rounded-[1.6em] px-[1.3em] py-[1em]`}
     >
-      <header className="flex items-center justify-between gap-[0.6em] text-[0.8em] font-semibold uppercase tracking-[0.12em] text-pd-muted">
-        <span className="truncate">
+      <span className="lv-rc__sheen" aria-hidden />
+      <header className="lv-rc__muted relative flex items-start justify-between gap-[0.6em] text-[0.8em] font-semibold uppercase leading-tight tracking-[0.1em]">
+        <span className="min-w-0">
           {t("t.court", { n: m.court })} · {stage}
         </span>
         {latest && (
-          <span className="lv-num shrink-0 rounded-full bg-pd-accent px-[0.7em] py-[0.15em] tracking-[0.14em] text-white">
+          <span className="lv-rc__badge lv-num shrink-0 rounded-full px-[0.7em] py-[0.15em] tracking-[0.14em]">
             {t("live.latest")}
           </span>
         )}
       </header>
-      <div className="flex flex-col gap-[0.25em]">
+      <div className="relative flex flex-col gap-[0.25em]">
         {row(m.a, a, a > b)}
         {row(m.b, b, b > a)}
       </div>
-      <footer className="flex items-center gap-[0.7em]">
+      <footer className="relative flex items-center gap-[0.7em]">
         <div
-          className="flex h-[0.4em] flex-1 overflow-hidden rounded-full bg-pd-sunken"
+          className="lv-rc__track flex h-[0.4em] flex-1 rounded-full"
           aria-hidden
         >
           <div
-            className="h-full rounded-full bg-pd-accent"
+            className="lv-rc__bar h-full rounded-full"
             style={{ width: `${(Math.max(a, b) / total) * 100}%` }}
           />
         </div>
-        <span className="lv-num shrink-0 text-[0.85em] font-bold text-pd-ink2">
+        <span className="lv-num shrink-0 text-[0.85em] font-bold">
           {margin ? t("live.margin", { n: margin }) : t("live.draw")}
         </span>
       </footer>

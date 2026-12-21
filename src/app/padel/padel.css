@@ -716,3 +716,154 @@
     background-color: rgba(53, 99, 233, 0.08);
   }
 }
+
+/* ── live: the latest-results ring ───────────────────────────────
+   Glass cards in a blue ramp, newest darkest: #03195b → #cbe9fd. Each has
+   a gloss on top, a light rim, a glow rising from the bottom and a band of
+   light that sweeps across now and then. The ring floats on a blue glow. */
+
+.lv-ring {
+  position: relative;
+  isolation: isolate;
+}
+.lv-ring::before {
+  content: "";
+  position: absolute;
+  inset: 6% 12% -4%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 60% at 50% 55%, rgba(25, 81, 252, 0.22), transparent 70%),
+    radial-gradient(30% 45% at 30% 65%, rgba(55, 129, 252, 0.16), transparent 70%),
+    radial-gradient(30% 45% at 70% 65%, rgba(11, 44, 177, 0.14), transparent 70%);
+  filter: blur(20px);
+}
+.lv-ring::after {
+  content: "";
+  position: absolute;
+  left: 32%;
+  right: 32%;
+  bottom: 1%;
+  height: 9%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(3, 25, 91, 0.22), transparent);
+  filter: blur(6px);
+}
+
+.lv-rc {
+  --rc: #1951fc;
+  --rc-hi: #6f9bff;
+  --rc-lo: #0b2cb1;
+  --rc-ink: #ffffff;
+  position: relative;
+  color: var(--rc-ink);
+  background:
+    /* gloss across the top */
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 34%, transparent 48%),
+    /* glow rising from the bottom */
+    radial-gradient(80% 55% at 50% 112%, var(--rc-hi), transparent 70%),
+    linear-gradient(180deg, var(--rc-hi) -30%, var(--rc) 45%, var(--rc-lo) 120%);
+  box-shadow:
+    var(--rc-glow, 0 0 0 transparent),
+    inset 0 0.09em 0 rgba(255, 255, 255, 0.75),
+    inset 0 0 0 0.07em rgba(255, 255, 255, 0.28),
+    inset 0 -0.5em 1.1em -0.4em rgba(255, 255, 255, 0.35),
+    inset 0.5em 0 1em -0.8em rgba(255, 255, 255, 0.35);
+}
+/* the curved highlight in the top-left corner */
+.lv-rc::before {
+  content: "";
+  position: absolute;
+  inset: 0.28em;
+  border-radius: inherit;
+  pointer-events: none;
+  border-top: 0.12em solid rgba(255, 255, 255, 0.7);
+  border-left: 0.12em solid rgba(255, 255, 255, 0.45);
+  -webkit-mask: linear-gradient(135deg, #000 0%, transparent 32%);
+  mask: linear-gradient(135deg, #000 0%, transparent 32%);
+}
+.lv-rc--0 { --rc: #03195b; --rc-hi: #1a3a9e; --rc-lo: #010c33; }
+.lv-rc--1 { --rc: #0b2cb1; --rc-hi: #3a62e8; --rc-lo: #061a72; }
+.lv-rc--2 { --rc: #1951fc; --rc-hi: #6f9bff; --rc-lo: #0d36c9; }
+.lv-rc--3 { --rc: #3781fc; --rc-hi: #8db9ff; --rc-lo: #1d5be0; }
+.lv-rc--4 { --rc: #7ab4fc; --rc-hi: #c4e0ff; --rc-lo: #4f8ff0; --rc-ink: #03195b; }
+.lv-rc--5 { --rc: #cbe9fd; --rc-hi: #f4fbff; --rc-lo: #9fcdf5; --rc-ink: #03195b; }
+
+.lv-rc__muted {
+  color: color-mix(in srgb, var(--rc-ink) 68%, transparent);
+}
+.lv-rc__score {
+  background: linear-gradient(180deg, #ffffff 20%, #bcd6ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 0.25em rgba(255, 255, 255, 0.35));
+}
+.lv-rc--4 .lv-rc__score,
+.lv-rc--5 .lv-rc__score {
+  background: linear-gradient(180deg, #1951fc, #03195b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: none;
+}
+.lv-rc__lost {
+  color: color-mix(in srgb, var(--rc-ink) 42%, transparent);
+}
+.lv-rc__track {
+  background: color-mix(in srgb, var(--rc-ink) 18%, transparent);
+}
+.lv-rc__bar {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rc-ink) 70%, transparent), var(--rc-ink));
+  box-shadow: 0 0 0.6em color-mix(in srgb, var(--rc-ink) 60%, transparent);
+}
+.lv-rc__badge {
+  background: #fff;
+  color: #1951fc;
+}
+
+.lv-rc__sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.lv-rc__sheen::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 35%;
+  transform: translateX(-160%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lv-rc__sheen::before {
+    animation: lv-sheen 7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation-delay: var(--rc-delay, 0s);
+  }
+  .lv-rc__badge {
+    animation: lv-rc-pulse 2.4s ease-in-out infinite;
+  }
+}
+@keyframes lv-sheen {
+  0%,
+  62% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(360%) skewX(-18deg);
+  }
+}
+@keyframes lv-rc-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 0.35em rgba(255, 255, 255, 0);
+  }
+}

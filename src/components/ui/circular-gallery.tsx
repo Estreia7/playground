@@ -164,7 +164,8 @@ export function CircularGallery<T>({
                 marginLeft: -itemWidth / 2,
                 marginTop: -itemHeight / 2,
                 transform: `rotateY(${i * anglePerItem}deg) translateZ(${radius}px)`,
-                opacity: Math.max(0.3, facing),
+                // Full strength until a card turns side-on, then it fades towards the back.
+                opacity: Math.max(0.3, Math.min(1, facing * 1.8 - 0.1)),
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
                 transition: "opacity 0.3s linear",
