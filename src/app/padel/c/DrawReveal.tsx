@@ -144,7 +144,7 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
     >
       <div className="mx-auto flex h-full max-w-xl flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
         {phase === "mine" ? (
-          <Mine opening={plan.opening} resting={plan.resting} name={name} />
+          <Mine opening={plan.opening} resting={plan.resting} name={name} photos={snap.photos} />
         ) : (
           <>
             <div className="pd-reveal-stage relative shrink-0 text-center">
@@ -296,7 +296,17 @@ function serve(from: HTMLElement | null, board: HTMLElement | null, layer: HTMLE
 }
 
 /** The last frame: a court from above, me and my partner on the near side. */
-function Mine({ opening, resting, name }: { opening: Opening | null; resting: boolean; name: (id: string) => string }) {
+function Mine({
+  opening,
+  resting,
+  name,
+  photos,
+}: {
+  opening: Opening | null;
+  resting: boolean;
+  name: (id: string) => string;
+  photos: Record<string, string>;
+}) {
   const { t } = usePadel();
   const where = opening
     ? [
@@ -313,7 +323,7 @@ function Mine({ opening, resting, name }: { opening: Opening | null; resting: bo
         {opening && resting && <p className="mt-1 text-pd-muted">{t("reveal.restFirst")}</p>}
       </div>
       {opening && (
-        <Court us={opening.us} them={opening.them} name={name} className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]" />
+        <Court us={opening.us} them={opening.them} name={name} photos={photos} className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]" />
       )}
     </div>
   );

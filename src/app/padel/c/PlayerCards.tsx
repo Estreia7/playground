@@ -1,6 +1,7 @@
 "use client";
 
 import { usePadel } from "../ui/PadelProvider";
+import { Avatar } from "../ui/Avatar";
 import { Place, Section } from "../ui/parts";
 import { IconCalendar, IconPin } from "../ui/art";
 import { groupName, roundTitle } from "../ui/stage.ts";
@@ -103,7 +104,7 @@ export function NextMatch({ snap }: { snap: Ok }) {
           <p className="mb-3 text-center text-lg font-bold">
             {[roundTitle(t, r), t("t.court", { n: m.court })].join(", ")}
           </p>
-          <Court us={[me, ...us.filter((id) => id !== me)]} them={them} name={name} className="mx-auto h-72 max-w-[17rem]" />
+          <Court us={[me, ...us.filter((id) => id !== me)]} them={them} name={name} photos={snap.photos} className="mx-auto h-80 max-w-[17rem]" />
         </div>
       </Section>
     );
@@ -245,12 +246,15 @@ export function Record({ snap }: { snap: Ok }) {
         <Section title={t("me.meetings")}>
           <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
             {p.meetings.map((m) => (
-              <li key={m.playerId} className="px-4 py-3">
+              <li key={m.playerId} className="flex items-center gap-3 px-4 py-3">
+                <Avatar name={snap.names[m.playerId] ?? "?"} photo={snap.photos[m.playerId]} size={40} />
+                <div className="min-w-0">
                 <p className="font-semibold">{snap.names[m.playerId] ?? "?"}</p>
                 <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm tabular-nums text-pd-muted">
                   {m.with.played > 0 && <span>{t("me.with", { won: m.with.won, n: m.with.played })}</span>}
                   {m.against.played > 0 && <span>{t("me.against", { won: m.against.won, n: m.against.played })}</span>}
                 </p>
+                </div>
               </li>
             ))}
           </ul>

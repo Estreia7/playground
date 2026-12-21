@@ -310,6 +310,25 @@ export function IconClock(p: IconProps) {
 }
 
 /** Four corners pushed out: fill the screen. */
+export function IconCamera(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z" />
+      <circle cx="12" cy="13.5" r="3.4" />
+    </Icon>
+  );
+}
+
+export function IconImage(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <circle cx="8.5" cy="9.8" r="1.6" />
+      <path d="M3.5 17.5 9 13l3.2 2.6L16 11.5l4.7 4.8" />
+    </Icon>
+  );
+}
+
 export function IconExpand(p: IconProps) {
   return (
     <Icon {...p}>

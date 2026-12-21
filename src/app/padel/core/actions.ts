@@ -54,6 +54,8 @@ export type Action =
   | { type: "mergePlayers"; fromId: string; intoId: string }
   /** Adds a player (no id) or changes one: name and contacts. Empty clears a contact. */
   | { type: "savePlayer"; playerId?: string; name: string; phone?: string; email?: string }
+  /** Points a player at a stored photo, or at none. */
+  | { type: "setPhoto"; playerId: string; photo: string | null }
   /** A player saying yes through their personal link. */
   | { type: "acceptInvite"; token: string }
   /** The organiser marking someone as confirmed (they said yes in person), or not. */
@@ -83,6 +85,7 @@ export type ErrorCode =
   | "sameTournament"
   | "badPhone"
   | "badEmail"
+  | "badPhoto"
   | "badWhen"
   | "notPending"
   | "pending";
@@ -161,6 +164,18 @@ export function apply(club: Club, action: Action, env: Env): Result {
       return mergePlayers(club, action.fromId, action.intoId);
     case "savePlayer":
       return savePlayer(club, action, env);
+    case "setPhoto": {
+      const { playerId, photo } = action;
+      if (photo !== null && (typeof photo !== "string" || !/^[\w-]{20}$/.test(photo))) return fail("badPhoto");
+      if (!club.players.some((p) => p.id === playerId)) return fail("notFound");
+      const players = club.players.map((p) => {
+        if (p.id !== playerId) return p;
+        const { photo: _old, ...rest } = p;
+        void _old;
+        return photo ? { ...rest, photo } : rest;
+      });
+      return { ok: true, club: { ...club, players }, id: playerId };
+    }
     case "acceptInvite":
       return acceptInvite(club, action.token, env);
     case "setConfirmed": {
@@ -509,8 +524,10 @@ function mergePlayers(club: Club, fromId: string, intoId: string): Result {
       const kept: Player = { ...p };
       const phone = p.phone ?? from.phone;
       const email = p.email ?? from.email;
+      const photo = p.photo ?? from.photo;
       if (phone) kept.phone = phone;
       if (email) kept.email = email;
+      if (photo) kept.photo = photo;
       return kept;
     });
   return { ok: true, club: { ...club, players, tournaments } };

@@ -6,6 +6,7 @@ import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Page, Section, TopBar } from "../../ui/parts";
 import { IconChat, IconCheck, IconClock, IconCopy, IconMail, IconPin } from "../../ui/art";
 import { inviteUrl, mailLink, whatsappLink } from "../../ui/contact";
+import { Avatar } from "../../ui/Avatar";
 import { EditableDetails } from "../../ui/EditTournament";
 import { arrivalTime, longDate } from "../../core/when.ts";
 import { PlayerSheet } from "../../players/PlayersView";
@@ -92,13 +93,13 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
     return (
       <li key={id} className="px-4 py-3">
         <div className="flex items-center gap-3">
-          <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-              yes ? "bg-pd-good/15 text-pd-good" : "bg-pd-sunken text-pd-faint"
-            }`}
-            aria-hidden
-          >
-            {yes ? <IconCheck size={18} /> : <IconClock size={18} />}
+          <span className="relative shrink-0" aria-hidden>
+            <Avatar name={p.name} photo={p.photo} size={40} />
+            <span
+              className={`absolute -bottom-0.5 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-pd-card text-white ${yes ? "bg-pd-good" : "bg-pd-faint"}`}
+            >
+              {yes ? <IconCheck size={11} /> : <IconClock size={11} />}
+            </span>
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-semibold">{p.name}</span>

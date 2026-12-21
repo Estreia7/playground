@@ -27,6 +27,9 @@ interface PadelCtx {
   setLang: (l: Lang) => void;
   t: (key: Key, vars?: Record<string, string | number>) => string;
   nameOf: (id: string) => string;
+  photoOf: (id: string) => string | undefined;
+  /** Saves a player's photo, or removes it. */
+  setPhoto: (playerId: string, image: Blob | null) => Promise<ActResult>;
   signOut: () => Promise<void>;
 }
 
@@ -96,14 +99,10 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
     };
   }, [reload, pub]);
 
-  const act = useCallback(async (action: Action): Promise<ActResult> => {
+  const send = useCallback(async (url: string, init: RequestInit): Promise<ActResult> => {
     generation.current++;
     try {
-      const res = await fetch("/api/padel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action),
-      });
+      const res = await fetch(url, init);
       if (res.status === 401) {
         setLocked(true);
         return { ok: false, error: "unauthorized" };
@@ -118,6 +117,18 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const act = useCallback(
+    (action: Action) =>
+      send("/api/padel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) }),
+    [send],
+  );
+
+  const setPhoto = useCallback(
+    (playerId: string, image: Blob | null) =>
+      send(`/api/padel/players/${encodeURIComponent(playerId)}/photo`, image ? { method: "POST", body: image } : { method: "DELETE" }),
+    [send],
+  );
+
   const signOut = useCallback(async () => {
     await fetch("/api/padel/session", {
       method: "POST",
@@ -130,6 +141,8 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
 
   const names = useMemo(() => new Map((club?.players ?? []).map((p) => [p.id, p.name])), [club]);
 
+  const photos = useMemo(() => new Map((club?.players ?? []).map((p) => [p.id, p.photo])), [club]);
+
   const value = useMemo<PadelCtx>(
     () => ({
       club,
@@ -140,9 +153,11 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
       setLang,
       t: (key, vars) => translate(lang, key, vars),
       nameOf: (id) => names.get(id) ?? "?",
+      photoOf: (id) => photos.get(id),
+      setPhoto,
       signOut,
     }),
-    [club, loadError, reload, act, lang, setLang, names, signOut],
+    [photos, setPhoto, club, loadError, reload, act, lang, setLang, names, signOut],
   );
 
   return (

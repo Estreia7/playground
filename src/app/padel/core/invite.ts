@@ -68,6 +68,8 @@ export type InviteSnapshot =
       me: string;
       tournament: Tournament;
       names: Record<string, string>;
+      /** Photo ids, for the players who have one. */
+      photos: Record<string, string>;
       /** When each player confirmed, or null while they haven't. */
       confirmed: Record<string, string | null>;
       /** The live screen's code, while it is switched on. */
@@ -86,6 +88,7 @@ export function inviteSnapshot(club: Club, token: string): InviteSnapshot {
     me: playerId,
     tournament: publicTournament(t),
     names: Object.fromEntries(club.players.filter((p) => ids.has(p.id)).map((p) => [p.id, p.name])),
+    photos: Object.fromEntries(club.players.flatMap((p) => (ids.has(p.id) && p.photo ? [[p.id, p.photo]] : []))),
     confirmed: Object.fromEntries(t.playerIds.map((id) => [id, t.invites?.[id]?.acceptedAt ?? null])),
     live: t.live?.on && t.status !== "pending" ? t.live.code : null,
     profile: profile(club, playerId, t.playerIds),

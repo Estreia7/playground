@@ -9,6 +9,8 @@ import { GroupsStandings, StandingsTable } from "../ui/StandingsTables";
 import { ChangeAlert, ChangeLog } from "./Changes";
 import { HowToPlay, NextMatch, Record, Standing, Ticket, type Ok } from "./PlayerCards";
 import { DrawReveal } from "./DrawReveal";
+import { Avatar } from "../ui/Avatar";
+import { MyPhoto } from "./MyPhoto";
 import { groupName, roundTitle } from "../ui/stage.ts";
 import { isScored } from "../core/standings.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
@@ -143,11 +145,13 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
     const at = snap.confirmed[id];
     return (
       <li key={id} className={`flex items-center gap-3 px-4 py-3 ${id === me ? "bg-pd-accent-soft/60" : ""}`}>
-        <span
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${at ? "bg-pd-good/15 text-pd-good" : "bg-pd-sunken text-pd-faint"}`}
-          aria-hidden
-        >
-          {at ? <IconCheck size={16} /> : <IconClock size={16} />}
+        <span className="relative shrink-0" aria-hidden>
+          <Avatar name={name(id)} photo={snap.photos[id]} size={44} />
+          <span
+            className={`absolute -bottom-0.5 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-pd-card text-white ${at ? "bg-pd-good" : "bg-pd-faint"}`}
+          >
+            {at ? <IconCheck size={11} /> : <IconClock size={11} />}
+          </span>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">
@@ -168,10 +172,15 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
       <main inert={revealing}>
         <ChangeAlert tournament={x} token={token} />
         <section className="overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
-          <h1 className="text-balance break-words text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
-          <p className="mt-1 text-lg text-pd-ink2">
-            {t(x.status === "finished" ? "me.greetDone" : drawn ? "me.greetDrawn" : "me.greet", { name: name(me).split(" ")[0] })}
-          </p>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-balance break-words text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
+              <p className="mt-1 text-lg leading-snug text-pd-ink2">
+                {t(x.status === "finished" ? "me.greetDone" : drawn ? "me.greetDrawn" : "me.greet", { name: name(me).split(" ")[0] })}
+              </p>
+            </div>
+            <MyPhoto snap={snap} token={token} onSnap={onSnap} />
+          </div>
           <Ticket tournament={x} token={token} />
 
           {!drawn &&

@@ -1,24 +1,29 @@
+import { Avatar } from "../ui/Avatar";
+
 /** One match on a court seen from above, the player's side nearest. `us[0]` is
     whoever the page belongs to. */
 export function Court({
   us,
   them,
   name,
+  photos = {},
   className = "",
 }: {
   us: readonly string[];
   them: readonly string[];
   name: (id: string) => string;
+  photos?: Record<string, string>;
   className?: string;
 }) {
   const player = (id: string, me: boolean) => (
-    <div key={id} className="flex min-w-0 items-center justify-center px-2 text-center">
+    <div key={id} className="flex min-w-0 flex-col items-center justify-center gap-1 px-2 text-center">
+      {photos[id] && <Avatar name={name(id)} photo={photos[id]} size={44} className="ring-2 ring-white" />}
       <span
         className={`max-w-full rounded-xl px-2.5 py-1.5 font-bold leading-tight ${
           me ? "bg-white text-lg text-pd-accent" : "text-base text-white"
         }`}
       >
-        <span className="line-clamp-3 break-words">{name(id)}</span>
+        <span className="line-clamp-2 break-words">{name(id)}</span>
       </span>
     </div>
   );

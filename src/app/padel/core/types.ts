@@ -22,6 +22,8 @@ export interface Player {
   /** Contacts, for sending invites. Only the organiser ever sees them. */
   phone?: string;
   email?: string;
+  /** Which stored photo is theirs. */
+  photo?: string;
 }
 
 /** Where tournaments are played. A fixed list for now. */

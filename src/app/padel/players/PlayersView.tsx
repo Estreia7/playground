@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { errorText, usePadel } from "../ui/PadelProvider";
 import { BottomNav, Loading, Page, TopBar } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { EmptyArt, IconMail, IconPhone, IconPlus } from "../ui/art";
+import { Avatar } from "../ui/Avatar";
+import { PhotoPicker } from "../ui/PhotoPicker";
 import { showPhone } from "../ui/contact";
 import { LIMITS, type Player } from "../core/types.ts";
 
@@ -82,9 +84,7 @@ export function PlayersView() {
                       onClick={() => setEditing(p)}
                       className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-pd-sunken"
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pd-accent-soft text-base font-bold text-pd-accent">
-                        {p.name.slice(0, 1).toUpperCase()}
-                      </span>
+                      <Avatar name={p.name} photo={p.photo} size={48} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-base font-semibold">{p.name}</span>
                         <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-pd-muted">
@@ -122,7 +122,10 @@ export function PlayersView() {
 
 /** Adds a player or changes one's name and contacts. */
 export function PlayerSheet({ player, onClose }: { player: Player | null; onClose: () => void }) {
-  const { t, act } = usePadel();
+  const { t, act, photoOf, setPhoto } = usePadel();
+  // A new player has nowhere to keep a photo until they are saved.
+  const [held, setHeld] = useState<{ image: Blob; url: string } | null>(null);
+  useEffect(() => () => void (held && URL.revokeObjectURL(held.url)), [held]);
   const [name, setName] = useState(player?.name ?? "");
   const [phone, setPhone] = useState(player?.phone ? showPhone(player.phone) : "");
   const [email, setEmail] = useState(player?.email ?? "");
@@ -136,9 +139,19 @@ export function PlayerSheet({ player, onClose }: { player: Player | null; onClos
     setSaving(true);
     setError("");
     const r = await act({ type: "savePlayer", playerId: player?.id, name, phone, email });
+    if (r.ok && held && r.id) await setPhoto(r.id, held.image);
     setSaving(false);
     if (r.ok) onClose();
     else setError(errorText(t, r.error));
+  }
+
+  async function changePhoto(image: Blob | null): Promise<string | null> {
+    if (!player) {
+      setHeld(image && { image, url: URL.createObjectURL(image) });
+      return null;
+    }
+    const r = await setPhoto(player.id, image);
+    return r.ok ? null : errorText(t, r.error);
   }
 
   const field =
@@ -146,7 +159,15 @@ export function PlayerSheet({ player, onClose }: { player: Player | null; onClos
   const label = "mb-1.5 block text-sm font-semibold text-pd-ink2";
 
   return (
-    <Sheet title={player ? player.name : t("players.add")} onClose={onClose}>
+    <Sheet title={player ? player.name : t("players.add")} onClose={onClose} tall>
+      <div className="mb-5 mt-3">
+        <PhotoPicker
+          name={name}
+          photo={player ? photoOf(player.id) : held?.url}
+          onSave={changePhoto}
+          onRemove={() => changePhoto(null)}
+        />
+      </div>
       <form onSubmit={save} className="space-y-4">
         <div>
           <label htmlFor={ids.name} className={label}>

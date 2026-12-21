@@ -182,3 +182,20 @@ test("a player's record names only people in this tournament", () => {
   assert.equal(snap.profile.total.played, 1);
   assert.equal(snap.profile.meetings.length, 2);
 });
+
+test("photos belong to a player and reach only their tournaments' pages", () => {
+  let club = create();
+  const t = club.tournaments[0];
+  const [ana, bia] = t.playerIds;
+  const id = "a".repeat(20);
+  club = run(club, { type: "setPhoto", playerId: ana, photo: id });
+  club = run(club, { type: "savePlayer", name: "Fora" });
+  club = run(club, { type: "setPhoto", playerId: club.players.at(-1)!.id, photo: "b".repeat(20) });
+  // Editing contacts keeps the photo.
+  club = run(club, { type: "savePlayer", playerId: ana, name: "Ana", phone: "912345678" });
+  const snap = inviteSnapshot(club, t.invites![bia].token);
+  assert.deepEqual(snap.state === "ok" && snap.photos, { [ana]: id });
+  assert.equal(apply(club, { type: "setPhoto", playerId: ana, photo: "../../club" }, e).ok, false);
+  club = run(club, { type: "setPhoto", playerId: ana, photo: null });
+  assert.equal(club.players.find((p) => p.id === ana)!.photo, undefined);
+});
