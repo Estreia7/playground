@@ -47,6 +47,9 @@ export interface TournamentLine {
   /** How many players were in the field, for "3rd of 12". */
   field: number;
   finishedAt: string;
+  /** When and where it was played, if it was written down. */
+  date?: string;
+  venue?: string;
   played: number;
   won: number;
   drawn: number;
@@ -99,6 +102,12 @@ function record(tally: Tally, forPts: number, againstPts: number): void {
   if (forPts > againstPts) tally.won++;
   else if (forPts < againstPts) tally.lost++;
   else tally.drawn++;
+}
+
+/** The place as people say it. Fixed pairs share one: the second pair of four
+    holds player places 3 and 4 of 8, and came 2nd of 4. */
+export function shownPlace(h: Pick<TournamentLine, "place" | "field" | "format">): { place: number; field: number } {
+  return isPairFormat(h.format) ? { place: Math.ceil(h.place / 2), field: h.field / 2 } : { place: h.place, field: h.field };
 }
 
 export const tallyDiff = (t: Tally) => t.pointsFor - t.pointsAgainst;
@@ -190,6 +199,8 @@ export function playerStats(club: Club, playerId: string): PlayerStats {
         place,
         field: tournament.playerIds.length,
         finishedAt: tournament.finishedAt ?? tournament.createdAt,
+        ...(tournament.date && { date: tournament.date }),
+        ...(tournament.venue && { venue: tournament.venue }),
         played: perTournament.played,
         won: perTournament.won,
         drawn: perTournament.drawn,

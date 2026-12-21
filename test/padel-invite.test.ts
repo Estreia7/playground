@@ -5,6 +5,7 @@ import { apply, cleanPhone, type Action, type Env } from "../src/app/padel/core/
 import { rngFromSeed } from "../src/app/padel/core/schedule.ts";
 import { inviteSnapshot } from "../src/app/padel/core/invite.ts";
 import { arrivalTime, longDate } from "../src/app/padel/core/when.ts";
+import { shownPlace } from "../src/app/padel/core/playerStats.ts";
 import { netChanges } from "../src/app/padel/core/changes.ts";
 import { calendarFile } from "../src/app/padel/core/calendar.ts";
 import { publicTournament } from "../src/app/padel/core/live.ts";
@@ -198,4 +199,9 @@ test("photos belong to a player and reach only their tournaments' pages", () => 
   assert.equal(apply(club, { type: "setPhoto", playerId: ana, photo: "../../club" }, e).ok, false);
   club = run(club, { type: "setPhoto", playerId: ana, photo: null });
   assert.equal(club.players.find((p) => p.id === ana)!.photo, undefined);
+});
+
+test("a pair's place is counted in pairs", () => {
+  assert.deepEqual(shownPlace({ format: "teams", place: 3, field: 8 }), { place: 2, field: 4 });
+  assert.deepEqual(shownPlace({ format: "americano", place: 3, field: 8 }), { place: 3, field: 8 });
 });

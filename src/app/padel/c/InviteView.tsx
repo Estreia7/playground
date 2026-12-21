@@ -80,7 +80,7 @@ export function InviteView({ token }: { token: string }) {
   }, [token]);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl px-4 pb-16">
+    <div className="mx-auto min-h-dvh max-w-xl px-4 pb-16 lg:max-w-6xl 2xl:max-w-[88rem] lg:px-8">
       <header className="flex items-center gap-3 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <LogoTile size={36} />
         <span className="flex-1 text-lg font-bold tracking-tight">{t("appName")}</span>
@@ -171,105 +171,109 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
       {revealing && <DrawReveal snap={snap} onDone={endReveal} />}
       <main inert={revealing}>
         <ChangeAlert tournament={x} token={token} />
-        <section className="overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-balance break-words text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
-              <p className="mt-1 text-lg leading-snug text-pd-ink2">
-                {t(x.status === "finished" ? "me.greetDone" : drawn ? "me.greetDrawn" : "me.greet", { name: name(me).split(" ")[0] })}
-              </p>
+        <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">
+          <section className="overflow-hidden rounded-3xl border border-pd-line lg:sticky lg:top-6 bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-balance break-words text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
+                <p className="mt-1 text-lg leading-snug text-pd-ink2">
+                  {t(x.status === "finished" ? "me.greetDone" : drawn ? "me.greetDrawn" : "me.greet", { name: name(me).split(" ")[0] })}
+                </p>
+              </div>
+              <MyPhoto snap={snap} token={token} onSnap={onSnap} />
             </div>
-            <MyPhoto snap={snap} token={token} onSnap={onSnap} />
-          </div>
-          <Ticket tournament={x} token={token} />
+            <Ticket tournament={x} token={token} />
 
-          {!drawn &&
-            (mine ? (
-              <p className="mt-5 flex items-center gap-2 rounded-2xl bg-pd-good/10 px-4 py-3 font-semibold text-pd-good">
-                <IconCheck size={20} />
-                {t("invite.youConfirmed", { when: when(mine) })}
+            {!drawn &&
+              (mine ? (
+                <p className="mt-5 flex items-center gap-2 rounded-2xl bg-pd-good/10 px-4 py-3 font-semibold text-pd-good">
+                  <IconCheck size={20} />
+                  {t("invite.youConfirmed", { when: when(mine) })}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={accept}
+                  disabled={busy}
+                  className="mt-5 min-h-14 w-full rounded-2xl bg-pd-accent text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(53,99,233,0.9)] active:brightness-95 disabled:opacity-60"
+                >
+                  {busy ? t("invite.confirming") : t("invite.accept")}
+                </button>
+              ))}
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-pd-danger">
+                {error}
               </p>
-            ) : (
+            )}
+            {drawn && snap.live && (
+              <Link
+                href={`/padel/live/${snap.live}`}
+                className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pd-ink font-bold text-pd-on-ink active:bg-pd-ink-press"
+              >
+                <IconLive size={18} />
+                {t("invite.watchLive")}
+              </Link>
+            )}
+            {x.status === "active" && (
               <button
                 type="button"
-                onClick={accept}
-                disabled={busy}
-                className="mt-5 min-h-14 w-full rounded-2xl bg-pd-accent text-lg font-bold text-white shadow-[0_10px_24px_-12px_rgba(53,99,233,0.9)] active:brightness-95 disabled:opacity-60"
+                onClick={() => setSeen(false)}
+                className="mt-3 min-h-11 w-full rounded-xl text-sm font-semibold text-pd-accent active:bg-pd-accent-soft"
               >
-                {busy ? t("invite.confirming") : t("invite.accept")}
+                {t("reveal.again")}
               </button>
-            ))}
-          {error && (
-            <p role="alert" className="mt-3 text-sm text-pd-danger">
-              {error}
-            </p>
-          )}
-          {drawn && snap.live && (
-            <Link
-              href={`/padel/live/${snap.live}`}
-              className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-pd-ink font-bold text-pd-on-ink active:bg-pd-ink-press"
-            >
-              <IconLive size={18} />
-              {t("invite.watchLive")}
-            </Link>
-          )}
-          {x.status === "active" && (
-            <button
-              type="button"
-              onClick={() => setSeen(false)}
-              className="mt-3 min-h-11 w-full rounded-xl text-sm font-semibold text-pd-accent active:bg-pd-accent-soft"
-            >
-              {t("reveal.again")}
-            </button>
-          )}
-        </section>
-
-        {!drawn && (
-          <>
-            <div className="mt-4 rounded-2xl border border-pd-line bg-pd-card p-4">
-              <p className="font-semibold">{t("invite.howTitle")}</p>
-              <p className="mt-1 text-sm leading-snug text-pd-muted">{t("invite.how")}</p>
-              <p className="mt-3 text-2xl font-bold tabular-nums">
-                {done}
-                <span className="text-base text-pd-faint">/{total}</span>
-                <span className="ml-2 text-sm font-normal text-pd-muted">{t("invite.confirmedCount")}</span>
-              </p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-pd-sunken">
-                <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(done / total) * 100}%` }} />
-              </div>
-            </div>
-
-            <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">
-              {pairs ? t("invite.pairs") : t("invite.players")}
-            </h2>
-            {pairs ? (
-              <div className="space-y-3">
-                {(x.teams ?? []).map((pair, i) => (
-                  <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
-                    <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
-                      {t("new.team", { n: i + 1 })}
-                    </p>
-                    <ul className="divide-y divide-pd-line">{pair.map(person)}</ul>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(person)}</ul>
             )}
-          </>
-        )}
+          </section>
 
-        <div className="mt-6">
-          {drawn && (
-            <>
-              <Standing snap={snap} />
-              {x.status === "active" && <NextMatch snap={snap} />}
-              <Draw snap={snap} />
-            </>
-          )}
-          {x.status !== "finished" && <HowToPlay tournament={x} />}
-          <Record snap={snap} />
-          <ChangeLog tournament={x} />
+          <div>
+            {!drawn && (
+              <>
+                <div className="mt-4 rounded-2xl lg:mt-0 border border-pd-line bg-pd-card p-4">
+                  <p className="font-semibold">{t("invite.howTitle")}</p>
+                  <p className="mt-1 text-sm leading-snug text-pd-muted">{t("invite.how")}</p>
+                  <p className="mt-3 text-2xl font-bold tabular-nums">
+                    {done}
+                    <span className="text-base text-pd-faint">/{total}</span>
+                    <span className="ml-2 text-sm font-normal text-pd-muted">{t("invite.confirmedCount")}</span>
+                  </p>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-pd-sunken">
+                    <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(done / total) * 100}%` }} />
+                  </div>
+                </div>
+
+                <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">
+                  {pairs ? t("invite.pairs") : t("invite.players")}
+                </h2>
+                {pairs ? (
+                  <div className="space-y-3">
+                    {(x.teams ?? []).map((pair, i) => (
+                      <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
+                        <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
+                          {t("new.team", { n: i + 1 })}
+                        </p>
+                        <ul className="divide-y divide-pd-line">{pair.map(person)}</ul>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(person)}</ul>
+                )}
+              </>
+            )}
+
+            <div className={drawn ? "mt-6 lg:mt-0" : "mt-6"}>
+              {drawn && (
+                <>
+                  <Standing snap={snap} />
+                  {x.status === "active" && <NextMatch snap={snap} />}
+                  <Draw snap={snap} />
+                </>
+              )}
+              {x.status !== "finished" && <HowToPlay tournament={x} />}
+              <Record snap={snap} />
+              <ChangeLog tournament={x} />
+            </div>
+          </div>
         </div>
       </main>
     </>

@@ -12,6 +12,8 @@ import { venueName, type Tournament } from "./core/types.ts";
    being rallied over the net on the card that does it. Everything else on the
    page stays still until touched. */
 
+const LIST = "space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0";
+
 export function HomeView() {
   const { club, t } = usePadel();
   const pending = club?.tournaments.filter((x) => x.status === "pending") ?? [];
@@ -20,60 +22,60 @@ export function HomeView() {
 
   return (
     <>
-      <TopBar
-        title={t("appName")}
-        icon={<LogoTile size={34} />}
-        right={<LangToggle />}
-      />
+      <TopBar title={t("appName")} icon={<LogoTile size={34} />} right={<LangToggle />} />
       <Page>
-        <div className="pd-rise mb-6" style={{ ["--i" as string]: 0 }}>
-          <NewTournamentCard />
-        </div>
-
-        {!club ? (
-          <Loading />
-        ) : club.tournaments.length === 0 ? (
-          <div className="flex flex-col items-center py-8 text-center">
-            <EmptyArt kind="court" />
-            <p className="mt-2 max-w-xs text-pd-muted">{t("home.empty")}</p>
+        <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:items-start lg:gap-10">
+          <div className="pd-rise mb-6 lg:sticky lg:top-24" style={{ ["--i" as string]: 0 }}>
+            <NewTournamentCard />
           </div>
-        ) : (
-          <>
-            {pending.length > 0 && (
-              <Section title={t("home.pending")}>
-                <ul className="space-y-3">
-                  {pending.map((x, i) => (
-                    <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 }}>
-                      <TournamentCard tournament={x} />
-                    </li>
-                  ))}
-                </ul>
-              </Section>
+
+          <div>
+            {!club ? (
+              <Loading />
+            ) : club.tournaments.length === 0 ? (
+              <div className="flex flex-col items-center py-8 text-center">
+                <EmptyArt kind="court" />
+                <p className="mt-2 max-w-xs text-pd-muted">{t("home.empty")}</p>
+              </div>
+            ) : (
+              <>
+                {pending.length > 0 && (
+                  <Section title={t("home.pending")}>
+                    <ul className={LIST}>
+                      {pending.map((x, i) => (
+                        <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 }}>
+                          <TournamentCard tournament={x} />
+                        </li>
+                      ))}
+                    </ul>
+                  </Section>
+                )}
+                {active.length > 0 && (
+                  <Section title={t("home.active")}>
+                    <ul className={LIST}>
+                      {active.map((x, i) => (
+                        <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 }}>
+                          <TournamentCard tournament={x} />
+                        </li>
+                      ))}
+                    </ul>
+                  </Section>
+                )}
+                {finished.length > 0 && (
+                  <Section title={t("home.finished")}>
+                    <ul className={LIST}>
+                      {finished.map((x, i) => (
+                        <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 + active.length }}>
+                          <TournamentCard tournament={x} />
+                        </li>
+                      ))}
+                    </ul>
+                  </Section>
+                )}
+              </>
             )}
-            {active.length > 0 && (
-              <Section title={t("home.active")}>
-                <ul className="space-y-3">
-                  {active.map((x, i) => (
-                    <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 }}>
-                      <TournamentCard tournament={x} />
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            )}
-            {finished.length > 0 && (
-              <Section title={t("home.finished")}>
-                <ul className="space-y-3">
-                  {finished.map((x, i) => (
-                    <li key={x.id} className="pd-rise" style={{ ["--i" as string]: i + 1 + active.length }}>
-                      <TournamentCard tournament={x} />
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            )}
-          </>
-        )}
+          </div>
+        </div>
       </Page>
       <BottomNav />
     </>
@@ -119,18 +121,12 @@ function TournamentCard({ tournament: x }: { tournament: Tournament }) {
   const date = x.date
     ? shortDate(x.date, lang) + (x.time ? ` · ${x.time}` : "")
     : new Date(x.createdAt).toLocaleDateString(lang === "pt" ? "pt-PT" : "en-GB", {
-    day: "numeric",
-    month: "short",
-  });
+        day: "numeric",
+        month: "short",
+      });
 
   return (
-    <TiltCard
-      href={`/padel/t/${x.id}`}
-      className="rounded-2xl"
-      faceClassName="rounded-2xl border border-pd-line bg-pd-card"
-      max={5}
-      lift={1.01}
-    >
+    <TiltCard href={`/padel/t/${x.id}`} className="rounded-2xl" faceClassName="rounded-2xl border border-pd-line bg-pd-card" max={5} lift={1.01}>
       <span className="pd-z1 block p-4">
         <span className="flex items-start justify-between gap-3">
           <span className="min-w-0 truncate text-lg font-bold">{x.name}</span>
@@ -161,14 +157,9 @@ function TournamentCard({ tournament: x }: { tournament: Tournament }) {
         ) : (
           <span className="mt-3 block">
             <span className="block h-2 overflow-hidden rounded-full bg-pd-sunken">
-              <span
-                className="pd-bar block h-full rounded-full bg-pd-accent"
-                style={{ width: `${p.total ? (p.scored / p.total) * 100 : 0}%` }}
-              />
+              <span className="pd-bar block h-full rounded-full bg-pd-accent" style={{ width: `${p.total ? (p.scored / p.total) * 100 : 0}%` }} />
             </span>
-            <span className="mt-1.5 block text-sm tabular-nums text-pd-muted">
-              {t("home.progress", { scored: p.scored, total: p.total })}
-            </span>
+            <span className="mt-1.5 block text-sm tabular-nums text-pd-muted">{t("home.progress", { scored: p.scored, total: p.total })}</span>
           </span>
         )}
       </span>

@@ -6,15 +6,7 @@ import { BottomNav, LangToggle, Page, TopBar } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { IconCheck, IconExternal, IconPlus, IconRacket, IconTag } from "../ui/art";
 import type { Key } from "../ui/i18n.ts";
-import {
-  arrange,
-  seasonsFor,
-  type Ratings,
-  type RacketWithHistory,
-  type SeasonResponse,
-  type Shape,
-  type Sort,
-} from "./catalog.ts";
+import { arrange, seasonsFor, type Ratings, type RacketWithHistory, type SeasonResponse, type Shape, type Sort } from "./catalog.ts";
 
 /* The rackets tab: the best of each season, as rated by Padelful, with the
    maker's list price. A season is one tap on the year; filters and the sort
@@ -41,8 +33,7 @@ function useFormat() {
     const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
     return {
       euro: (n: number) => money.format(n),
-      month: (m: string) =>
-        new Date(m + "-01T12:00:00Z").toLocaleDateString(locale, { month: "short", year: "numeric" }),
+      month: (m: string) => new Date(m + "-01T12:00:00Z").toLocaleDateString(locale, { month: "short", year: "numeric" }),
     };
   }, [locale]);
 }
@@ -114,11 +105,7 @@ export function RacketsView() {
 
   function togglePick(r: RacketWithHistory) {
     setPicked((prev) =>
-      prev.some((p) => p.slug === r.slug)
-        ? prev.filter((p) => p.slug !== r.slug)
-        : prev.length >= MAX_COMPARE
-          ? prev
-          : [...prev, r],
+      prev.some((p) => p.slug === r.slug) ? prev.filter((p) => p.slug !== r.slug) : prev.length >= MAX_COMPARE ? prev : [...prev, r],
     );
   }
 
@@ -131,140 +118,161 @@ export function RacketsView() {
     <>
       <TopBar title={t("rk.title")} icon={<IconTag size={22} className="text-pd-accent" />} right={<LangToggle />} />
       <Page>
-        <p className="mb-4 text-sm leading-snug text-pd-muted">{t("rk.intro")}</p>
+        <div className="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+          <div className="lg:sticky lg:top-24">
+            <p className="mb-4 text-sm leading-snug text-pd-muted">{t("rk.intro")}</p>
 
-        <div role="radiogroup" aria-label={t("rk.season")} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-          {seasons.map((y) => (
-            <button
-              key={y}
-              type="button"
-              role="radio"
-              aria-checked={season === y}
-              onClick={() => setSeason(y)}
-              className={`min-h-11 shrink-0 rounded-xl px-4 text-lg font-bold tabular-nums ${
-                season === y ? "bg-pd-ink text-pd-on-ink" : "bg-pd-card text-pd-muted active:bg-pd-line"
-              }`}
+            <div
+              role="radiogroup"
+              aria-label={t("rk.season")}
+              className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0 [scrollbar-width:none]"
             >
-              {y}
-            </button>
-          ))}
-        </div>
+              {seasons.map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  role="radio"
+                  aria-checked={season === y}
+                  onClick={() => setSeason(y)}
+                  className={`min-h-11 shrink-0 rounded-xl px-4 text-lg font-bold tabular-nums ${
+                    season === y ? "bg-pd-ink text-pd-on-ink" : "bg-pd-card text-pd-muted active:bg-pd-line"
+                  }`}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
 
-        <button
-          type="button"
-          onClick={() => setFinding(true)}
-          className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-pd-accent/30 bg-pd-accent/[0.07] p-4 text-left active:bg-pd-accent/10"
-        >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pd-ink text-pd-on-ink">
-            <IconRacket size={24} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-bold text-pd-accent">{t("rk.finder")}</span>
-            <span className="block text-sm leading-snug text-pd-muted">{t("rk.finderHint")}</span>
-          </span>
-          <span className="text-2xl text-pd-accent" aria-hidden>
-            ›
-          </span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setFinding(true)}
+              className="mb-5 flex w-full items-center gap-3 rounded-2xl border border-pd-accent/30 bg-pd-accent/[0.07] p-4 text-left active:bg-pd-accent/10"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pd-ink text-pd-on-ink">
+                <IconRacket size={24} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-bold text-pd-accent">{t("rk.finder")}</span>
+                <span className="block text-sm leading-snug text-pd-muted">{t("rk.finderHint")}</span>
+              </span>
+              <span className="text-2xl text-pd-accent" aria-hidden>
+                ›
+              </span>
+            </button>
 
-        <div className="mb-5 space-y-3">
-          <FilterRow label={t("rk.shape")}>
-            <button type="button" aria-pressed={shape === null} onClick={() => setShape(null)} className={chip(shape === null)}>
-              {t("rk.shape.all")}
-            </button>
-            {SHAPES.map((s) => (
-              <button key={s} type="button" aria-pressed={shape === s} onClick={() => setShape(shape === s ? null : s)} className={chip(shape === s)}>
-                {t(`rk.shape.${s}`)}
-              </button>
-            ))}
-          </FilterRow>
-          <FilterRow label={t("rk.price")}>
-            <button type="button" aria-pressed={maxPrice === null} onClick={() => setMaxPrice(null)} className={chip(maxPrice === null)}>
-              {t("rk.price.any")}
-            </button>
-            {PRICE_CAPS.map((n) => (
-              <button key={n} type="button" aria-pressed={maxPrice === n} onClick={() => setMaxPrice(maxPrice === n ? null : n)} className={chip(maxPrice === n)}>
-                {t("rk.price.upTo", { n })}
-              </button>
-            ))}
-          </FilterRow>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-pd-sunken p-1" role="radiogroup" aria-label={t("rk.sort")}>
-            {SORTS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={sort === s}
-                onClick={() => setSort(s)}
-                className={`min-h-10 rounded-lg text-sm font-semibold ${sort === s ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
-              >
-                {t(`rk.sort.${s}`)}
-              </button>
-            ))}
+            <div className="mb-5 space-y-3">
+              <FilterRow label={t("rk.shape")}>
+                <button type="button" aria-pressed={shape === null} onClick={() => setShape(null)} className={chip(shape === null)}>
+                  {t("rk.shape.all")}
+                </button>
+                {SHAPES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={shape === s}
+                    onClick={() => setShape(shape === s ? null : s)}
+                    className={chip(shape === s)}
+                  >
+                    {t(`rk.shape.${s}`)}
+                  </button>
+                ))}
+              </FilterRow>
+              <FilterRow label={t("rk.price")}>
+                <button type="button" aria-pressed={maxPrice === null} onClick={() => setMaxPrice(null)} className={chip(maxPrice === null)}>
+                  {t("rk.price.any")}
+                </button>
+                {PRICE_CAPS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={maxPrice === n}
+                    onClick={() => setMaxPrice(maxPrice === n ? null : n)}
+                    className={chip(maxPrice === n)}
+                  >
+                    {t("rk.price.upTo", { n })}
+                  </button>
+                ))}
+              </FilterRow>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-pd-sunken p-1" role="radiogroup" aria-label={t("rk.sort")}>
+                {SORTS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    role="radio"
+                    aria-checked={sort === s}
+                    onClick={() => setSort(s)}
+                    className={`min-h-10 rounded-lg text-sm font-semibold ${sort === s ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
+                  >
+                    {t(`rk.sort.${s}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div>
+            {!current ? (
+              failed === season ? (
+                <div className="py-12 text-center">
+                  <p className="text-pd-muted">{t("rk.error")}</p>
+                  <button type="button" onClick={() => setAttempt((n) => n + 1)} className="mt-4 min-h-12 rounded-xl bg-pd-sunken px-5 font-semibold">
+                    {t("retry")}
+                  </button>
+                </div>
+              ) : (
+                <Loading season={season} />
+              )
+            ) : (
+              <>
+                <p className="mb-2 text-sm text-pd-muted" aria-live="polite">
+                  {list.length === 1 ? t("rk.countOne") : t("rk.count", { n: list.length })}
+                  {current.incomplete && <span className="text-pd-accent"> · {t("rk.fillingPrices")}</span>}
+                </p>
+                {/* Read through MCP, only the best of the year have a price yet; a
+                price filter would otherwise quietly hide the rest. */}
+                {current.source === "mcp" && (maxPrice !== null || sort !== "rating") && (
+                  <p className="mb-3 rounded-xl bg-pd-card px-3 py-2 text-xs leading-snug text-pd-muted">
+                    {t("rk.mcpPriced", { n: current.rackets.filter((r) => r.price !== null).length })}
+                  </p>
+                )}
+                {list.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-pd-line px-4 py-8 text-center text-pd-muted">{t("rk.none")}</p>
+                ) : (
+                  <ol className="space-y-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
+                    {list.slice(0, shown).map((r, i) => (
+                      <li key={r.slug}>
+                        <RacketCard
+                          racket={r}
+                          rank={i + 1}
+                          open={open === r.slug}
+                          onToggle={() => setOpen(open === r.slug ? null : r.slug)}
+                          picked={picked.some((p) => p.slug === r.slug)}
+                          canPick={picked.length < MAX_COMPARE}
+                          onPick={() => togglePick(r)}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {list.length > shown && (
+                  <button
+                    type="button"
+                    onClick={() => setShown((n) => n + PAGE)}
+                    className="mt-3 min-h-12 w-full rounded-xl border border-pd-line font-semibold text-pd-ink2 active:bg-pd-sunken"
+                  >
+                    {t("rk.more", { n: Math.min(PAGE, list.length - shown) })}
+                  </button>
+                )}
+                <Footnote data={current} />
+                {/* Room for the compare bar, so it never sits on the last racket. */}
+                {picked.length > 0 && <div className="h-20" aria-hidden />}
+              </>
+            )}
           </div>
         </div>
-
-        {!current ? (
-          failed === season ? (
-            <div className="py-12 text-center">
-              <p className="text-pd-muted">{t("rk.error")}</p>
-              <button type="button" onClick={() => setAttempt((n) => n + 1)} className="mt-4 min-h-12 rounded-xl bg-pd-sunken px-5 font-semibold">
-                {t("retry")}
-              </button>
-            </div>
-          ) : (
-            <Loading season={season} />
-          )
-        ) : (
-          <>
-            <p className="mb-2 text-sm text-pd-muted" aria-live="polite">
-              {list.length === 1 ? t("rk.countOne") : t("rk.count", { n: list.length })}
-              {current.incomplete && <span className="text-pd-accent"> · {t("rk.fillingPrices")}</span>}
-            </p>
-            {/* Read through MCP, only the best of the year have a price yet; a
-                price filter would otherwise quietly hide the rest. */}
-            {current.source === "mcp" && (maxPrice !== null || sort !== "rating") && (
-              <p className="mb-3 rounded-xl bg-pd-card px-3 py-2 text-xs leading-snug text-pd-muted">
-                {t("rk.mcpPriced", { n: current.rackets.filter((r) => r.price !== null).length })}
-              </p>
-            )}
-            {list.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-pd-line px-4 py-8 text-center text-pd-muted">{t("rk.none")}</p>
-            ) : (
-              <ol className="space-y-2">
-                {list.slice(0, shown).map((r, i) => (
-                  <li key={r.slug}>
-                    <RacketCard
-                      racket={r}
-                      rank={i + 1}
-                      open={open === r.slug}
-                      onToggle={() => setOpen(open === r.slug ? null : r.slug)}
-                      picked={picked.some((p) => p.slug === r.slug)}
-                      canPick={picked.length < MAX_COMPARE}
-                      onPick={() => togglePick(r)}
-                    />
-                  </li>
-                ))}
-              </ol>
-            )}
-            {list.length > shown && (
-              <button
-                type="button"
-                onClick={() => setShown((n) => n + PAGE)}
-                className="mt-3 min-h-12 w-full rounded-xl border border-pd-line font-semibold text-pd-ink2 active:bg-pd-sunken"
-              >
-                {t("rk.more", { n: Math.min(PAGE, list.length - shown) })}
-              </button>
-            )}
-            <Footnote data={current} />
-            {/* Room for the compare bar, so it never sits on the last racket. */}
-            {picked.length > 0 && <div className="h-20" aria-hidden />}
-          </>
-        )}
       </Page>
 
       {picked.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 px-4 pb-2">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 px-4 pb-2 lg:bottom-24">
           <div className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl border border-pd-line-strong bg-pd-card/95 p-2 shadow-2xl backdrop-blur">
             <p className="min-w-0 flex-1 truncate px-2 text-sm text-pd-ink2">{picked.map((p) => p.name).join(" · ")}</p>
             <button type="button" onClick={() => setPicked([])} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-pd-muted">
@@ -291,7 +299,11 @@ export function RacketsView() {
 
 function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+    <div
+      role="group"
+      aria-label={label}
+      className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0 [scrollbar-width:none]"
+    >
       {children}
     </div>
   );
@@ -570,7 +582,11 @@ function CompareSheet({ rackets, onClose }: { rackets: RacketWithHistory[]; onCl
           </tbody>
         </table>
       </div>
-      <button type="button" onClick={onClose} className="mt-4 min-h-14 w-full rounded-2xl border border-pd-line font-semibold text-pd-ink2 bg-pd-card">
+      <button
+        type="button"
+        onClick={onClose}
+        className="mt-4 min-h-14 w-full rounded-2xl border border-pd-line font-semibold text-pd-ink2 bg-pd-card"
+      >
         {t("share.close")}
       </button>
     </Sheet>
@@ -616,7 +632,8 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const seg = (on: boolean) => `min-h-11 rounded-lg text-sm font-semibold ${on ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`;
+  const seg = (on: boolean) =>
+    `min-h-11 rounded-lg text-sm font-semibold ${on ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`;
 
   return (
     <Sheet title={t("rk.finder")} onClose={onClose} tall>

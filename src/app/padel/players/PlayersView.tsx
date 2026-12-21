@@ -45,7 +45,7 @@ export function PlayersView() {
           <Loading />
         ) : (
           <>
-            <div className="mb-4 flex gap-2">
+            <div className="mb-4 flex gap-2 lg:max-w-2xl">
               <input
                 type="search"
                 value={query}
@@ -76,13 +76,13 @@ export function PlayersView() {
             ) : players.length === 0 ? (
               <p className="py-8 text-center text-pd-muted">{t("players.noMatch")}</p>
             ) : (
-              <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
+              <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:border-0 lg:!bg-transparent lg:!shadow-none xl:grid-cols-3">
                 {players.map((p) => (
-                  <li key={p.id}>
+                  <li key={p.id} className="lg:overflow-hidden lg:rounded-2xl lg:border lg:border-pd-line lg:bg-pd-card">
                     <button
                       type="button"
                       onClick={() => setEditing(p)}
-                      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-pd-sunken"
+                      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-pd-accent-soft/40 active:bg-pd-sunken"
                     >
                       <Avatar name={p.name} photo={p.photo} size={48} />
                       <span className="min-w-0 flex-1">

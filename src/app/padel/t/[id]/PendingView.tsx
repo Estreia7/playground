@@ -118,12 +118,22 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-12">
           {p.phone && (
-            <a href={whatsappLink(p.phone, message(p, url))} target="_blank" rel="noreferrer" className={action} aria-label={t("invite.whatsapp", { name: p.name })}>
+            <a
+              href={whatsappLink(p.phone, message(p, url))}
+              target="_blank"
+              rel="noreferrer"
+              className={action}
+              aria-label={t("invite.whatsapp", { name: p.name })}
+            >
               <IconChat size={19} />
             </a>
           )}
           {p.email && (
-            <a href={mailLink(p.email, t("invite.subject", { tournament: x.name }), message(p, url))} className={action} aria-label={t("invite.email", { name: p.name })}>
+            <a
+              href={mailLink(p.email, t("invite.subject", { tournament: x.name }), message(p, url))}
+              className={action}
+              aria-label={t("invite.email", { name: p.name })}
+            >
               <IconMail size={19} />
             </a>
           )}
@@ -131,7 +141,11 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             {copied === id ? <IconCheck size={19} className="text-pd-good" /> : <IconCopy size={19} />}
           </button>
           {!p.phone && !p.email && (
-            <button type="button" onClick={() => setEditing(p)} className="min-h-11 rounded-xl px-2 text-sm font-semibold text-pd-accent active:bg-pd-sunken">
+            <button
+              type="button"
+              onClick={() => setEditing(p)}
+              className="min-h-11 rounded-xl px-2 text-sm font-semibold text-pd-accent active:bg-pd-sunken"
+            >
               {t("invite.addContact")}
             </button>
           )}
@@ -144,78 +158,84 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
     <>
       <TopBar title={x.name} back="/padel" />
       <Page nav={false}>
-        <div className="mb-6 overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
-          <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">{t("invite.phase")}</p>
-          <p className="mt-1 text-sm text-pd-ink2">
-            {t(`format.${x.format}`)} · {t("home.players", { n: total })}
-          </p>
-          {venue && (
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-pd-ink">
-              <IconPin size={18} className="shrink-0 text-pd-accent" />
-              {venue}
+        <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
+          <div className="mb-6 overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
+            <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">{t("invite.phase")}</p>
+            <p className="mt-1 text-sm text-pd-ink2">
+              {t(`format.${x.format}`)} · {t("home.players", { n: total })}
             </p>
-          )}
-          <div className="mt-1">
-            <EditableDetails tournament={x} />
-          </div>
-          <p className="mt-4 text-4xl font-bold tabular-nums tracking-tight">
-            {confirmed}
-            <span className="text-2xl text-pd-faint">/{total}</span>
-          </p>
-          <p className="text-sm text-pd-muted">{t("invite.confirmedCount")}</p>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-pd-sunken">
-            <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(confirmed / total) * 100}%` }} />
-          </div>
-          <p className="mt-3 text-sm leading-snug text-pd-ink2">{t("invite.autoDraw")}</p>
-        </div>
-
-        <Section title={t("invite.send")} aside={t("invite.sendHint")}>
-          {pairs ? (
-            <div className="space-y-3">
-              {(x.teams ?? []).map((pair, i) => (
-                <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
-                  <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
-                    {t("new.team", { n: i + 1 })}
-                  </p>
-                  <ul className="divide-y divide-pd-line">{pair.map(row)}</ul>
-                </div>
-              ))}
+            {venue && (
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-pd-ink">
+                <IconPin size={18} className="shrink-0 text-pd-accent" />
+                {venue}
+              </p>
+            )}
+            <div className="mt-1">
+              <EditableDetails tournament={x} />
             </div>
-          ) : (
-            <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(row)}</ul>
-          )}
-        </Section>
+            <p className="mt-4 text-4xl font-bold tabular-nums tracking-tight">
+              {confirmed}
+              <span className="text-2xl text-pd-faint">/{total}</span>
+            </p>
+            <p className="text-sm text-pd-muted">{t("invite.confirmedCount")}</p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-pd-sunken">
+              <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(confirmed / total) * 100}%` }} />
+            </div>
+            <p className="mt-3 text-sm leading-snug text-pd-ink2">{t("invite.autoDraw")}</p>
+          </div>
 
-        {error && (
-          <p role="alert" className="mb-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
-            {error}
-          </p>
-        )}
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <Section title={t("invite.send")} aside={t("invite.sendHint")}>
+              {pairs ? (
+                <div className="space-y-3">
+                  {(x.teams ?? []).map((pair, i) => (
+                    <div key={pair.join()} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
+                      <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-pd-muted">
+                        {t("new.team", { n: i + 1 })}
+                      </p>
+                      <ul className="divide-y divide-pd-line">{pair.map(row)}</ul>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">{x.playerIds.map(row)}</ul>
+              )}
+            </Section>
+          </div>
 
-        <div className="space-y-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              const left = total - confirmed;
-              if (left === 0 || window.confirm(t("invite.drawNowConfirm", { n: left }))) run({ type: "drawNow", tournamentId: x.id });
-            }}
-            className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-60"
-          >
-            {t("invite.drawNow")}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(t("t.confirmDelete", { name: x.name }))) {
-                run({ type: "deleteTournament", tournamentId: x.id }, () => router.push("/padel"));
-              }
-            }}
-            className="min-h-12 w-full rounded-xl border border-pd-danger/30 font-semibold text-pd-danger"
-          >
-            {t("t.delete")}
-          </button>
+          <div className="lg:col-start-1 lg:row-start-2">
+            {error && (
+              <p role="alert" className="mb-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
+                {error}
+              </p>
+            )}
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const left = total - confirmed;
+                  if (left === 0 || window.confirm(t("invite.drawNowConfirm", { n: left }))) run({ type: "drawNow", tournamentId: x.id });
+                }}
+                className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-60"
+              >
+                {t("invite.drawNow")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (window.confirm(t("t.confirmDelete", { name: x.name }))) {
+                    run({ type: "deleteTournament", tournamentId: x.id }, () => router.push("/padel"));
+                  }
+                }}
+                className="min-h-12 w-full rounded-xl border border-pd-danger/30 font-semibold text-pd-danger"
+              >
+                {t("t.delete")}
+              </button>
+            </div>
+          </div>
         </div>
       </Page>
       {editing && <PlayerSheet player={editing} onClose={() => setEditing(null)} />}

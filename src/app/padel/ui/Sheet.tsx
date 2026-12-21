@@ -46,7 +46,7 @@ export function Sheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center"
+      className="fixed inset-0 z-50 flex items-end justify-center lg:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -56,11 +56,11 @@ export function Sheet({
       <div
         ref={panel}
         tabIndex={-1}
-        className={`pd-sheet relative outline-none w-full max-w-xl rounded-t-3xl border-t border-pd-line bg-pd-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 ${
+        className={`pd-sheet relative outline-none w-full max-w-xl rounded-t-3xl border-t border-pd-line bg-pd-page px-4 lg:rounded-3xl lg:px-6 lg:pb-6 lg:pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 ${
           tall ? "max-h-[94dvh] overflow-y-auto" : ""
         }`}
       >
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-pd-line-strong" aria-hidden />
+        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-pd-line-strong lg:hidden" aria-hidden />
         <h2 id={titleId} className="mb-1 text-xl font-bold tracking-tight">
           {title}
         </h2>

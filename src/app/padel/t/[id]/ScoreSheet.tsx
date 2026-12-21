@@ -138,10 +138,10 @@ export function ScoreSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-pd-ink/40" />
-      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-pd-line bg-pd-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-pd-line-strong" aria-hidden />
+      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-pd-line bg-pd-page px-4 lg:rounded-3xl lg:px-6 lg:pb-6 lg:pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-pd-line-strong lg:hidden" aria-hidden />
         <p className="mb-3 text-center text-sm font-semibold uppercase tracking-wider text-pd-muted">
           {title}
         </p>

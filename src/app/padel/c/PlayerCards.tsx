@@ -7,7 +7,7 @@ import { IconCalendar, IconPin } from "../ui/art";
 import { groupName, roundTitle } from "../ui/stage.ts";
 import { arrivalTime, daysBetween, leaf, longDate, today } from "../core/when.ts";
 import { average, diff, groupTable, isScored, standings } from "../core/standings.ts";
-import { tallyWinRate, type Result } from "../core/playerStats.ts";
+import { shownPlace, tallyWinRate, type Result } from "../core/playerStats.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
 import { isPairFormat, venueMap, venueName, type Tournament } from "../core/types.ts";
 import { Court } from "./Court";
@@ -101,9 +101,7 @@ export function NextMatch({ snap }: { snap: Ok }) {
     return (
       <Section title={t("me.next")}>
         <div className="rounded-2xl border border-pd-line bg-pd-card p-4">
-          <p className="mb-3 text-center text-lg font-bold">
-            {[roundTitle(t, r), t("t.court", { n: m.court })].join(", ")}
-          </p>
+          <p className="mb-3 text-center text-lg font-bold">{[roundTitle(t, r), t("t.court", { n: m.court })].join(", ")}</p>
           <Court us={[me, ...us.filter((id) => id !== me)]} them={them} name={name} photos={snap.photos} className="mx-auto h-80 max-w-[17rem]" />
         </div>
       </Section>
@@ -145,7 +143,10 @@ export function Standing({ snap }: { snap: Ok }) {
           {isPairFormat(x.format) ? (
             <Fact label={t("me.diff")} value={(d > 0 ? "+" : "") + d} />
           ) : (
-            <Fact label={table.byAverage ? t("stats.pointsPerGame") : t("me.points")} value={table.byAverage ? average(line).toFixed(1) : line.pointsFor} />
+            <Fact
+              label={table.byAverage ? t("stats.pointsPerGame") : t("me.points")}
+              value={table.byAverage ? average(line).toFixed(1) : line.pointsFor}
+            />
           )}
         </dl>
       </div>
@@ -234,11 +235,7 @@ export function Record({ snap }: { snap: Ok }) {
               </li>
             ))}
           </ul>
-          {Math.abs(p.currentStreak) >= 2 && (
-            <p className="mt-3 font-semibold">
-              {t(p.currentStreak > 0 ? "stats.streakWins" : "stats.streakLosses", { n: Math.abs(p.currentStreak) })}
-            </p>
-          )}
+          {p.currentStreak >= 2 && <p className="mt-3 font-semibold">{t("stats.streakWins", { n: p.currentStreak })}</p>}
         </div>
       </Section>
 
@@ -249,11 +246,11 @@ export function Record({ snap }: { snap: Ok }) {
               <li key={m.playerId} className="flex items-center gap-3 px-4 py-3">
                 <Avatar name={snap.names[m.playerId] ?? "?"} photo={snap.photos[m.playerId]} size={40} />
                 <div className="min-w-0">
-                <p className="font-semibold">{snap.names[m.playerId] ?? "?"}</p>
-                <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm tabular-nums text-pd-muted">
-                  {m.with.played > 0 && <span>{t("me.with", { won: m.with.won, n: m.with.played })}</span>}
-                  {m.against.played > 0 && <span>{t("me.against", { won: m.against.won, n: m.against.played })}</span>}
-                </p>
+                  <p className="font-semibold">{snap.names[m.playerId] ?? "?"}</p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm tabular-nums text-pd-muted">
+                    {m.with.played > 0 && <span>{t("me.with", { won: m.with.won, n: m.with.played })}</span>}
+                    {m.against.played > 0 && <span>{t("me.against", { won: m.against.won, n: m.against.played })}</span>}
+                  </p>
                 </div>
               </li>
             ))}
@@ -265,18 +262,19 @@ export function Record({ snap }: { snap: Ok }) {
         <Section title={t("me.past")}>
           <ul className="divide-y divide-pd-line overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
             {p.history.map((h) => {
-              // Pairs share a place, so 1–2 of 8 players reads as 1st of 4.
-              const pairs = isPairFormat(h.format);
-              const place = pairs ? Math.ceil(h.place / 2) : h.place;
+              const { place, field } = shownPlace(h);
               return (
                 <li key={h.tournamentId} className="flex items-center gap-3 px-4 py-3">
-                  <Place place={place} size={28} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{h.name}</span>
                     <span className="block text-sm text-pd-muted">{t("stats.c.matchesOf", { won: h.won, played: h.played })}</span>
                   </span>
-                  <span className="shrink-0 text-sm tabular-nums text-pd-muted">
-                    {t("stats.place", { place, field: pairs ? h.field / 2 : h.field })}
+                  {place <= 3 && <Place place={place} size={28} />}
+                  <span className="shrink-0 text-right">
+                    <span className="block font-bold leading-tight">{t("stats.nth", { place })}</span>
+                    <span className="block text-sm text-pd-muted">
+                      {t(isPairFormat(h.format) ? "stats.ofPairs" : "stats.ofPlayers", { n: field })}
+                    </span>
                   </span>
                 </li>
               );

@@ -1,9 +1,12 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePadel } from "./PadelProvider";
-import { IconBars, IconPeople, IconRacket, IconTag, IconTrophy, Medal } from "./art";
+import { destinations } from "./nav";
+import { Medal } from "./art";
 
 /* Small shared pieces. Everything is sized for a thumb: 48px touch targets,
    16px+ text, numbers in tabular figures so columns of scores line up. */
@@ -26,21 +29,11 @@ export function LangToggle() {
   );
 }
 
-export function TopBar({
-  title,
-  back,
-  right,
-  icon,
-}: {
-  title: string;
-  back?: string;
-  right?: React.ReactNode;
-  icon?: React.ReactNode;
-}) {
+export function TopBar({ title, back, right, icon }: { title: string; back?: string; right?: React.ReactNode; icon?: React.ReactNode }) {
   const { t } = usePadel();
   return (
     <header className="sticky top-0 z-20 border-b border-pd-line bg-pd-page/90 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-xl items-center gap-2 px-4">
+      <div className="mx-auto flex h-14 max-w-xl items-center gap-2 px-4 lg:h-16 lg:max-w-6xl 2xl:max-w-[88rem] lg:px-8">
         {back && (
           <Link
             href={back}
@@ -51,7 +44,7 @@ export function TopBar({
           </Link>
         )}
         {icon}
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-lg font-bold tracking-tight lg:text-2xl">{title}</h1>
         {right}
       </div>
     </header>
@@ -60,46 +53,64 @@ export function TopBar({
 
 export function BottomNav() {
   const { t } = usePadel();
-  const path = usePathname();
-  const items = [
-    { href: "/padel", label: t("nav.tournaments"), icon: <IconRacket size={24} />, active: path === "/padel" || path.startsWith("/padel/t") },
-    { href: "/padel/ranking", label: t("nav.ranking"), icon: <IconTrophy size={24} />, active: path.startsWith("/padel/ranking") },
-    { href: "/padel/stats", label: t("nav.stats"), icon: <IconBars size={24} />, active: path.startsWith("/padel/stats") },
-    { href: "/padel/players", label: t("nav.players"), icon: <IconPeople size={24} />, active: path.startsWith("/padel/players") },
-    { href: "/padel/rackets", label: t("nav.rackets"), icon: <IconTag size={24} />, active: path.startsWith("/padel/rackets") },
-  ];
+  const path = usePathname() ?? "";
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-pd-line bg-pd-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav
+      aria-label={t("nav.label")}
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-pd-line bg-pd-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+    >
       <div className="mx-auto flex max-w-xl">
-        {items.map((it) => (
-          <Link
-            key={it.href}
-            href={it.href}
-            className={`flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
-              it.active ? "text-pd-accent" : "text-pd-muted"
-            }`}
-          >
-            <span className="relative flex h-7 items-center" aria-hidden>
-              {it.icon}
-              {it.active && (
-                <span
-                  key={path}
-                  className="pd-pop absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-pd-accent"
-                />
-              )}
-            </span>
-            {it.label}
-          </Link>
-        ))}
+        {destinations.map(({ href, label, Icon, active }) => {
+          const on = active(path);
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+                on ? "text-pd-accent" : "text-pd-muted"
+              }`}
+            >
+              <span className="relative flex h-7 items-center" aria-hidden>
+                <Icon size={24} />
+                {on && <span key={path} className="pd-pop absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-pd-accent" />}
+              </span>
+              {t(label)}
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );
 }
 
-/** Page body with room for the bottom nav. */
+const wideQuery = "(min-width: 1024px)";
+/** A computer-sized screen. False while the server renders. */
+export function useWide() {
+  return useSyncExternalStore(
+    (notify) => {
+      const m = window.matchMedia(wideQuery);
+      m.addEventListener("change", notify);
+      return () => m.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(wideQuery).matches,
+    () => false,
+  );
+}
+
+// Fetched only on a computer, so no phone downloads the animation behind it.
+const Dock = dynamic(() => import("./Dock"), { ssr: false });
+
+/** Page body with room for the bottom nav: one column on a phone, the width of
+    the screen on a computer, where every organiser's page also has the dock. */
 export function Page({ children, nav = true }: { children: React.ReactNode; nav?: boolean }) {
+  const wide = useWide();
   return (
-    <main className={`mx-auto max-w-xl px-4 pt-4 ${nav ? "pb-28" : "pb-10"}`}>{children}</main>
+    <>
+      <main className={`mx-auto max-w-xl px-4 pt-4 lg:max-w-6xl 2xl:max-w-[88rem] lg:px-8 lg:pb-36 lg:pt-8 ${nav ? "pb-28" : "pb-10"}`}>
+        {children}
+      </main>
+      {wide && <Dock />}
+    </>
   );
 }
 
@@ -132,8 +143,7 @@ export function Stepper({
   label: string;
 }) {
   const { t } = usePadel();
-  const btn =
-    "flex h-12 w-12 items-center justify-center rounded-xl bg-pd-sunken text-2xl font-bold active:bg-pd-line-strong disabled:opacity-30";
+  const btn = "flex h-12 w-12 items-center justify-center rounded-xl bg-pd-sunken text-2xl font-bold active:bg-pd-line-strong disabled:opacity-30";
   return (
     <div className="flex items-center gap-3" role="group" aria-label={label}>
       <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={t("stepper.less")}>
