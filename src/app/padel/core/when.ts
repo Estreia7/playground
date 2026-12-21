@@ -41,3 +41,14 @@ export function today(): string {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 }
+
+/** Days from one calendar day to another: 0 the same day, negative if past. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / 86_400_000);
+
+/** The pieces of a calendar leaf: "dom", "27", "dez". */
+export const leaf = (date: string, lang: "pt" | "en") => ({
+  weekday: day(date, lang, { weekday: "short" }).replace(".", ""),
+  day: String(Number(date.slice(8))),
+  month: day(date, lang, { month: "short" }).replace(".", ""),
+});

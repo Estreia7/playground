@@ -978,3 +978,34 @@
     transform: none;
   }
 }
+
+/* ── Something changed ─────────────────────────────────────
+   Pulses until the player says they saw it. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .pd-alert {
+    animation: pd-alert 1.6s ease-out infinite;
+  }
+  .pd-alert-dot {
+    animation: pd-alert-dot 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pd-alert {
+  from {
+    box-shadow: 0 2px 0 0 rgba(150, 175, 0, 0.7);
+  }
+  to {
+    box-shadow: 0 2px 0 14px rgba(150, 175, 0, 0);
+  }
+}
+
+@keyframes pd-alert-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}

@@ -1,13 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
-import { errorText, usePadel } from "./PadelProvider";
-import { Sheet } from "./Sheet";
+import { useId } from "react";
+import { usePadel } from "./PadelProvider";
 import { IconCalendar, IconClock } from "./art";
 import { arrivalTime, longDate, today } from "../core/when.ts";
-import type { Tournament } from "../core/types.ts";
 
-/* The tournament's day and hour: reading them, picking them, changing them. */
+/* The tournament's day and hour: reading them and picking them. */
 
 /** The full date, the start, and when to arrive. */
 export function When({ date, time, arrive = false }: { date?: string; time?: string; arrive?: boolean }) {
@@ -74,67 +72,5 @@ export function WhenFields({
         </p>
       )}
     </div>
-  );
-}
-
-/** Changes the day and hour of a tournament that already exists. */
-export function WhenSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
-  const { t, act } = usePadel();
-  const [date, setDate] = useState(x.date ?? "");
-  const [time, setTime] = useState(x.time ?? "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setError("");
-    const r = await act({ type: "setWhen", tournamentId: x.id, date, time });
-    setSaving(false);
-    if (r.ok) onClose();
-    else setError(errorText(t, r.error));
-  }
-
-  return (
-    <Sheet title={t("when.title")} onClose={onClose}>
-      <form onSubmit={save} className="space-y-4">
-        <WhenFields date={date} time={time} onDate={setDate} onTime={setTime} />
-        {x.invites && <p className="text-sm leading-snug text-pd-muted">{t("when.changeNote")}</p>}
-        {error && (
-          <p role="alert" className="rounded-xl bg-pd-danger/10 px-4 py-3 text-sm text-pd-danger">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={saving || !date || !time}
-          className="min-h-12 w-full rounded-xl bg-pd-ink text-base font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
-        >
-          {saving ? t("players.saving") : t("players.save")}
-        </button>
-      </form>
-    </Sheet>
-  );
-}
-
-/** The day and hour with a button to change them (or set them, if missing). */
-export function WhenEditable({ tournament: x }: { tournament: Tournament }) {
-  const { t } = usePadel();
-  const [open, setOpen] = useState(false);
-  const set = !!(x.date && x.time);
-  return (
-    <>
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <When date={x.date} time={x.time} />
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="-mx-2 min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold text-pd-accent active:bg-pd-sunken"
-        >
-          {t(set ? "when.change" : "when.set")}
-        </button>
-      </div>
-      {open && <WhenSheet tournament={x} onClose={() => setOpen(false)} />}
-    </>
   );
 }

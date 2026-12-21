@@ -5,6 +5,7 @@ import { ThinkingOrb } from "thinking-orbs";
 import { usePadel } from "../ui/PadelProvider";
 import { groupName } from "../ui/stage.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
+import { Court } from "./Court";
 import { buildReveal, FLIGHT_MS, schedule, type Board, type Opening } from "./reveal.ts";
 
 /* The draw ceremony, played the first time a player sees the draw.
@@ -304,18 +305,6 @@ function Mine({ opening, resting, name }: { opening: Opening | null; resting: bo
         t("t.court", { n: opening.court }),
       ].join(", ")
     : "";
-  const player = (id: string, me: boolean) => (
-    <div key={id} className="flex min-w-0 items-center justify-center px-2 text-center">
-      <span
-        className={`max-w-full rounded-xl px-2.5 py-1.5 font-bold leading-tight ${
-          me ? "bg-white text-lg text-pd-accent" : "text-base text-white"
-        }`}
-      >
-        <span className="line-clamp-3 break-words">{name(id)}</span>
-      </span>
-    </div>
-  );
-
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
       <div role="status">
@@ -324,19 +313,7 @@ function Mine({ opening, resting, name }: { opening: Opening | null; resting: bo
         {opening && resting && <p className="mt-1 text-pd-muted">{t("reveal.restFirst")}</p>}
       </div>
       {opening && (
-        <div className="pd-reveal-court relative mt-6 grid h-[min(52dvh,25rem)] w-full max-w-[18.5rem] grid-rows-2 overflow-hidden rounded-2xl">
-          <svg viewBox="0 0 100 135" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
-            <g fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="2">
-              <path d="M0 21H100M0 114H100M50 21V114" vectorEffect="non-scaling-stroke" />
-            </g>
-            <path d="M0 67.5H100" stroke="#ffffff" strokeWidth="5" vectorEffect="non-scaling-stroke" />
-          </svg>
-          <div className="relative grid grid-cols-2">{opening.them.map((id) => player(id, false))}</div>
-          <div className="relative grid grid-cols-2">{opening.us.map((id, i) => player(id, i === 0))}</div>
-          <span className="pd-reveal-rally absolute left-1/2 top-1/2" aria-hidden="true">
-            <span className="pd-reveal-ball block" />
-          </span>
-        </div>
+        <Court us={opening.us} them={opening.them} name={name} className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]" />
       )}
     </div>
   );

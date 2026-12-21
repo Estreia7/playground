@@ -1,5 +1,5 @@
 import { LIMITS, VENUES, isPairFormat } from "./types.ts";
-import type { Club, Format, Invite, Pair, Player, Scoring, Tournament, VenueId } from "./types.ts";
+import type { Change, Club, Format, Invite, Pair, Player, Scoring, Tournament, VenueId } from "./types.ts";
 import { drawGroups, knockoutRounds, refreshBracket, validShape } from "./groups.ts";
 import {
   americanoSchedule,
@@ -58,8 +58,8 @@ export type Action =
   | { type: "acceptInvite"; token: string }
   /** The organiser marking someone as confirmed (they said yes in person), or not. */
   | { type: "setConfirmed"; tournamentId: string; playerId: string; on: boolean }
-  /** Sets or changes the day and start time. */
-  | { type: "setWhen"; tournamentId: string; date: string; time: string }
+  /** Changes a tournament's details. Only the fields given are changed. */
+  | { type: "editTournament"; tournamentId: string; name?: string; venue?: VenueId; date?: string; time?: string }
   /** The organiser drawing without waiting for everyone. */
   | { type: "drawNow"; tournamentId: string };
 
@@ -172,12 +172,8 @@ export function apply(club: Club, action: Action, env: Env): Result {
       const next: Invite = action.on ? { ...inv, acceptedAt: inv.acceptedAt ?? env.now() } : { token: inv.token };
       return settle(club, { ...t, invites: { ...t.invites, [action.playerId]: next } }, env);
     }
-    case "setWhen": {
-      const t = club.tournaments.find((x) => x.id === action.tournamentId);
-      if (!t) return fail("notFound");
-      if (!validDate(action.date) || !validTime(action.time)) return fail("badWhen");
-      return { ok: true, club: replace(club, { ...t, date: action.date, time: action.time }), id: t.id };
-    }
+    case "editTournament":
+      return editTournament(club, action, env);
     case "drawNow": {
       const t = club.tournaments.find((x) => x.id === action.tournamentId);
       if (!t) return fail("notFound");
@@ -286,6 +282,37 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
     made = draw(t, env);
   }
   return { ok: true, club: { ...club, players, tournaments: [made, ...club.tournaments] }, id: made.id };
+}
+
+/** Old changes nobody needs any more fall off the end. */
+const MAX_CHANGES = 30;
+
+function editTournament(club: Club, a: Extract<Action, { type: "editTournament" }>, env: Env): Result {
+  const t = club.tournaments.find((x) => x.id === a.tournamentId);
+  if (!t) return fail("notFound");
+  const name = a.name === undefined ? undefined : cleanName(a.name);
+  if (name === "") return fail("badName");
+  if (a.venue !== undefined && !VENUES.some((v) => v.id === a.venue)) return fail("badRequest");
+  if ((a.date !== undefined && !validDate(a.date)) || (a.time !== undefined && !validTime(a.time))) return fail("badWhen");
+
+  const next: Tournament = { ...t };
+  const changes: Change[] = [];
+  const set = <F extends Change["field"]>(field: F, to: Tournament[F] | undefined) => {
+    const from: string | undefined = t[field];
+    if (to === undefined || to === from) return;
+    changes.push({ at: env.now(), field, ...(from !== undefined && { from }), to: String(to) });
+    next[field] = to;
+  };
+  set("name", name);
+  set("venue", a.venue);
+  set("date", a.date);
+  set("time", a.time);
+  // Only players with a page have somewhere to read it, and once it is over
+  // a correction is no news.
+  if (changes.length > 0 && t.invites && t.status !== "finished") {
+    next.changes = [...(t.changes ?? []), ...changes].slice(-MAX_CHANGES);
+  }
+  return { ok: true, club: replace(club, next), id: t.id };
 }
 
 /** Makes the schedule and starts the tournament. */

@@ -28,6 +28,8 @@
   --color-pd-danger: var(--pd-danger);
   --color-pd-warn: var(--pd-warn);
   --color-pd-good: var(--pd-good);
+  --color-pd-ball: var(--pd-ball);
+  --color-pd-navy: var(--pd-navy);
 }
 
 @media (prefers-color-scheme: dark) {

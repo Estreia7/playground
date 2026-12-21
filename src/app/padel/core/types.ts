@@ -31,12 +31,29 @@ export const VENUES = [
 ] as const;
 export type VenueId = (typeof VENUES)[number]["id"];
 export const venueName = (id: string | undefined) => VENUES.find((v) => v.id === id)?.name;
+/** Opens the club in the phone's maps. Searched by name, so it stays right if
+    the club moves. */
+export const venueMap = (id: string | undefined) => {
+  const name = venueName(id);
+  return name && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ", Albufeira")}`;
+};
 
 /** One player's invitation: the secret in their personal link, and when they
     said yes. */
 export interface Invite {
   token: string;
   acceptedAt?: string;
+}
+
+/** Something the organiser changed after the invites existed, so the players'
+    pages can point it out. Values as stored: a venue id, a day, an hour. */
+export interface Change {
+  /** When it was changed (ISO). */
+  at: string;
+  field: "name" | "venue" | "date" | "time";
+  /** Missing when it had never been set. */
+  from?: string;
+  to: string;
 }
 
 export type Pair = [string, string];
@@ -94,6 +111,8 @@ export interface Tournament {
   /** Confirmations, by player id. Older tournaments, and ones started without
       asking, don't have them. */
   invites?: Record<string, Invite>;
+  /** Changes to the details above, oldest first. */
+  changes?: Change[];
   /** Groups format: how many groups to draw, kept until the draw. */
   groupCount?: number;
   /** The public live screen: a short code for its link, and whether it is

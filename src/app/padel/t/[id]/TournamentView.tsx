@@ -13,7 +13,8 @@ import { isPairFormat, type Match, type Round, type Tournament } from "../../cor
 import { groupName, koKey, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
 import { PendingView } from "./PendingView";
-import { WhenEditable } from "../../ui/When";
+import { EditableDetails } from "../../ui/EditTournament";
+import { GroupsStandings, StandingsTable } from "../../ui/StandingsTables";
 
 type Tab = "games" | "table";
 
@@ -206,7 +207,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
 
         {tab === "games" && !finished && (
           <div className="mb-4 rounded-2xl border border-pd-line bg-pd-card px-4 py-2">
-            <WhenEditable tournament={x} />
+            <EditableDetails tournament={x} />
           </div>
         )}
 
@@ -218,9 +219,9 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
             onEdit={setEditing}
           />
         ) : x.format === "groups" ? (
-          <GroupsStandings tournament={x} />
+          <GroupsStandings tournament={x} nameOf={nameOf} organiser />
         ) : (
-          <StandingsTable tournament={x} />
+          <StandingsTable tournament={x} nameOf={nameOf} />
         )}
 
         {error && (
@@ -384,166 +385,6 @@ function RoundView({
       )}
       {x.rounds.every((r) => r.matches.every(isScored)) && x.status === "active" && x.format !== "mexicano" && nextKnockout(x) === null && (
         <p className="mt-4 text-center text-sm text-pd-accent">{t("t.allScored")}</p>
-      )}
-    </>
-  );
-}
-
-function StandingsTable({ tournament: x }: { tournament: Tournament }) {
-  const { t, nameOf } = usePadel();
-  const { lines, byAverage } = standings(x, nameOf);
-  const teams = isPairFormat(x.format);
-  return (
-    <>
-      <div className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
-        <table className="w-full text-base">
-          <thead className="bg-pd-card text-xs uppercase tracking-wider text-pd-muted">
-            <tr>
-              <th className="w-10 py-2.5 pl-3 text-left font-semibold">#</th>
-              <th className="py-2.5 text-left font-semibold">{t(teams ? "col.team" : "col.player")}</th>
-              <th className="w-9 py-2.5 text-center font-semibold">{t("col.played")}</th>
-              <th className="w-9 py-2.5 text-center font-semibold">{t("col.won")}</th>
-              {teams && <th className="w-9 py-2.5 text-center font-semibold">{t("col.lost")}</th>}
-              <th className="w-14 py-2.5 text-center font-semibold">{t("col.diff")}</th>
-              {!teams && (
-                <th className="w-16 py-2.5 pr-3 text-right font-semibold text-pd-ink2">
-                  {t(byAverage ? "col.avg" : "col.points")}
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-pd-line">
-            {lines.map((l, i) => (
-              <tr key={l.key} className={i < 3 && l.played > 0 ? "bg-pd-card" : ""}>
-                <td className="py-3 pl-3">
-                  {i < 3 && l.played > 0 ? (
-                    <Place place={i + 1} size={24} />
-                  ) : (
-                    <span className="inline-flex h-6 w-6 items-center justify-center tabular-nums text-pd-muted">{i + 1}</span>
-                  )}
-                </td>
-                <td className="py-3 pr-2 font-semibold leading-tight">{l.ids.map(nameOf).join(" / ")}</td>
-                <td className="py-3 text-center tabular-nums text-pd-muted">{l.played}</td>
-                <td className={`py-3 text-center tabular-nums ${teams ? "font-bold text-pd-accent" : "text-pd-muted"}`}>{l.won}</td>
-                {teams && <td className="py-3 text-center tabular-nums text-pd-muted">{l.lost}</td>}
-                <td className="py-3 text-center tabular-nums text-pd-muted">
-                  {diff(l) > 0 ? "+" : ""}
-                  {diff(l)}
-                </td>
-                {!teams && (
-                  <td className="py-3 pr-3 text-right text-xl font-bold tabular-nums text-pd-accent">
-                    {byAverage ? average(l).toFixed(1) : l.pointsFor}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-xs text-pd-muted">{t("legend.table")}</p>
-      {byAverage && <p className="mt-2 text-sm text-pd-muted">{t("t.avgNote")}</p>}
-    </>
-  );
-}
-
-/* Groups + knockout: one small table per group, the pairs going through
-   marked, then the knockout as it stands — played, drawn, or still to come. */
-function GroupsStandings({ tournament: x }: { tournament: Tournament }) {
-  const { t, nameOf } = usePadel();
-  const q = x.qualifiers ?? 0;
-  const first = (x.groups?.length ?? 0) * q;
-  const stages: number[] = [];
-  for (let ko = first; ko >= 2; ko /= 2) stages.push(ko);
-  const pair = (ids: readonly string[]) => ids.map(nameOf).join(" / ");
-
-  return (
-    <>
-      <div className="space-y-5">
-        {(x.groups ?? []).map((_, g) => (
-          <section key={g} aria-label={groupName(t, g)}>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-pd-muted">{groupName(t, g)}</h2>
-            <div className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
-              <table className="w-full text-base">
-                <thead className="bg-pd-card text-xs uppercase tracking-wider text-pd-muted">
-                  <tr>
-                    <th className="w-10 py-2.5 pl-3 text-left font-semibold">#</th>
-                    <th className="py-2.5 text-left font-semibold">{t("col.team")}</th>
-                    <th className="w-9 py-2.5 text-center font-semibold">{t("col.played")}</th>
-                    <th className="w-9 py-2.5 text-center font-semibold">{t("col.won")}</th>
-                    <th className="w-9 py-2.5 text-center font-semibold">{t("col.lost")}</th>
-                    <th className="w-14 py-2.5 pr-3 text-right font-semibold">{t("col.diff")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-pd-line">
-                  {groupTable(x, g).map((l, i) => {
-                    const through = i < q;
-                    return (
-                      <tr key={l.key} className={through ? "bg-pd-accent/[0.05]" : ""}>
-                        <td className="relative py-3 pl-3">
-                                                    <span className={`tabular-nums ${through ? "font-bold text-pd-accent" : "text-pd-muted"}`}>{i + 1}</span>
-                        </td>
-                        <td className="py-3 pr-2 font-semibold leading-tight">{pair(l.ids)}</td>
-                        <td className="py-3 text-center tabular-nums text-pd-muted">{l.played}</td>
-                        <td className="py-3 text-center font-bold tabular-nums text-pd-accent">{l.won}</td>
-                        <td className="py-3 text-center tabular-nums text-pd-muted">{l.lost}</td>
-                        <td className="py-3 pr-3 text-right tabular-nums text-pd-muted">
-                          {diff(l) > 0 ? "+" : ""}
-                          {diff(l)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-pd-muted">
-        <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-pd-accent align-middle" aria-hidden />
-        {q === 1 ? t("t.throughOne") : t("t.through", { q })} {t("legend.table")}
-      </p>
-
-      <h2 className="mb-2 mt-7 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("t.knockout")}</h2>
-      <ol className="space-y-4">
-        {stages.map((ko, i) => {
-          const r = x.rounds.find((y) => y.ko === ko);
-          return (
-            <li key={ko}>
-              <p className={`mb-1.5 text-base font-bold ${r ? "text-pd-accent" : "text-pd-muted"}`}>{t(koKey(ko))}</p>
-              {r ? (
-                <ul className="space-y-2">
-                  {r.matches.map((m) => {
-                    const won = isScored(m) ? ((m.scoreA as number) > (m.scoreB as number) ? "a" : "b") : null;
-                    const side = (ids: readonly string[], score: number | null, win: boolean) => (
-                      <div className="flex items-center gap-3">
-                        <span className={`min-w-0 flex-1 truncate ${win ? "font-bold text-pd-ink" : won ? "text-pd-muted" : "text-pd-ink"}`}>
-                          {pair(ids)}
-                        </span>
-                        <span className={`w-8 shrink-0 text-right text-lg font-bold tabular-nums ${win ? "text-pd-accent" : "text-pd-muted"}`}>
-                          {score ?? "–"}
-                        </span>
-                      </div>
-                    );
-                    return (
-                      <li key={m.id} className="space-y-1 rounded-xl border border-pd-line bg-pd-card px-4 py-3">
-                        {side(m.a, m.scoreA, won === "a")}
-                        {side(m.b, m.scoreB, won === "b")}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="rounded-xl border border-dashed border-pd-line px-4 py-3 text-sm text-pd-muted">
-                  {i === 0 ? t("t.koWaitGroups") : t("t.koWaitPrev")}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {x.rounds.some((r) => r.ko === first) && !x.rounds.some((r) => r.ko && r.matches.some(isScored)) && (
-        <p className="mt-3 text-sm text-pd-muted">{t("t.koHint")}</p>
       )}
     </>
   );

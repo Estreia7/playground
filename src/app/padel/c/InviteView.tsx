@@ -4,20 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePadel } from "../ui/PadelProvider";
 import { LangToggle } from "../ui/parts";
-import { IconCheck, IconClock, IconLive, IconPin, LogoTile } from "../ui/art";
-import { When } from "../ui/When";
+import { IconCheck, IconClock, IconLive, LogoTile } from "../ui/art";
+import { GroupsStandings, StandingsTable } from "../ui/StandingsTables";
+import { ChangeAlert, ChangeLog } from "./Changes";
+import { HowToPlay, NextMatch, Record, Standing, Ticket, type Ok } from "./PlayerCards";
 import { DrawReveal } from "./DrawReveal";
 import { groupName, roundTitle } from "../ui/stage.ts";
 import { isScored } from "../core/standings.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
-import { isPairFormat, venueName, type Match, type Round } from "../core/types.ts";
+import { isPairFormat, type Match, type Round } from "../core/types.ts";
 
 /* A player's invite. Before the draw: who is invited, who has said yes, and
-   the button to say yes. After it: the draw itself — groups, pairs, and every
-   match, the player's own first. It all updates live, so the page left open in
+   the button to say yes. After it: their next match, where they stand, and the
+   whole draw. In both, when and where, how it is played, and their record. It all updates live, so the page left open in
    a pocket turns into the draw the moment the last player confirms. */
-
-type Ok = Extract<InviteSnapshot, { state: "ok" }>;
 
 /* Whether this phone has already watched the draw on this link. Kept on the
    device; where storage is blocked it simply plays again next visit. */
@@ -116,7 +116,6 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
     markSeen(token);
     setSeen(true);
   }, [token]);
-  const venue = venueName(x.venue);
   const pairs = isPairFormat(x.format);
   const when = (iso: string) =>
     new Date(iso).toLocaleString(lang === "pt" ? "pt-PT" : "en-GB", {
@@ -167,23 +166,13 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
     <>
       {revealing && <DrawReveal snap={snap} onDone={endReveal} />}
       <main inert={revealing}>
+        <ChangeAlert tournament={x} token={token} />
         <section className="overflow-hidden rounded-3xl border border-pd-line bg-[linear-gradient(180deg,#edf2fe_0%,#ffffff_75%)] p-5">
-          <p className="text-sm font-semibold uppercase tracking-wider text-pd-accent">
-            {drawn ? t("invite.drawnTitle") : t("invite.hello", { name: name(me).split(" ")[0] })}
+          <h1 className="text-balance break-words text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
+          <p className="mt-1 text-lg text-pd-ink2">
+            {t(x.status === "finished" ? "me.greetDone" : drawn ? "me.greetDrawn" : "me.greet", { name: name(me).split(" ")[0] })}
           </p>
-          <h1 className="mt-1 text-balance text-3xl font-bold leading-tight tracking-tight">{x.name}</h1>
-          <p className="mt-2 text-pd-ink2">
-            {t(`format.${x.format}`)} · {t("home.players", { n: total })}
-          </p>
-          {venue && (
-            <p className="mt-1 flex items-center gap-1.5 font-semibold">
-              <IconPin size={18} className="text-pd-accent" />
-              {venue}
-            </p>
-          )}
-          <div className="mt-1">
-            <When date={x.date} time={x.time} arrive={x.status !== "finished"} />
-          </div>
+          <Ticket tournament={x} token={token} />
 
           {!drawn &&
             (mine ? (
@@ -261,13 +250,24 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
           </>
         )}
 
-        {drawn && <Draw snap={snap} />}
+        <div className="mt-6">
+          {drawn && (
+            <>
+              <Standing snap={snap} />
+              {x.status === "active" && <NextMatch snap={snap} />}
+              <Draw snap={snap} />
+            </>
+          )}
+          {x.status !== "finished" && <HowToPlay tournament={x} />}
+          <Record snap={snap} />
+          <ChangeLog tournament={x} />
+        </div>
       </main>
     </>
   );
 }
 
-/** The draw: groups (if any), the player's own matches, then everything. */
+/** The player's own matches, the table, then every match. */
 function Draw({ snap }: { snap: Ok }) {
   const { t } = usePadel();
   const x = snap.tournament;
@@ -303,47 +303,42 @@ function Draw({ snap }: { snap: Ok }) {
 
   return (
     <>
-      {x.groups && (
-        <>
-          <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("t.groupStage")}</h2>
-          <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2">
-            {x.groups.map((g, i) => (
-              <div key={i} className="overflow-hidden rounded-2xl border border-pd-line bg-pd-card">
-                <p className="border-b border-pd-line bg-pd-sunken/60 px-4 py-2 text-sm font-bold">{groupName(t, i)}</p>
-                <ul className="divide-y divide-pd-line">
-                  {g.map((pair) => (
-                    <li key={pair.join()} className={`px-4 py-2.5 ${pair.includes(snap.me) ? "font-semibold text-pd-accent" : ""}`}>
-                      {side(pair)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
       {mine.length > 0 && (
         <>
-          <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("invite.yourGames")}</h2>
-          <ul className="space-y-2">{mine.map(({ m, r }) => match(m, r, true))}</ul>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("invite.yourGames")}</h2>
+          <ul className="mb-6 space-y-2">{mine.map(({ m, r }) => match(m, r, true))}</ul>
         </>
       )}
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("invite.allGames")}</h2>
-      <div className="space-y-5">
-        {x.rounds.map((r) => (
-          <section key={r.n}>
-            <p className="mb-2 font-bold">{roundTitle(t, r)}</p>
-            <ul className="space-y-2">{r.matches.map((m) => match(m, r, false))}</ul>
-            {r.byes.length > 0 && !isPairFormat(x.format) && (
-              <p className="mt-2 text-sm text-pd-muted">
-                {t("t.resting")}: {r.byes.map(name).join(", ")}
-              </p>
-            )}
-          </section>
-        ))}
+      <div className="mb-6">
+        {x.format === "groups" ? (
+          <GroupsStandings tournament={x} nameOf={name} me={snap.me} />
+        ) : (
+          <>
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("t.table")}</h2>
+            <StandingsTable tournament={x} nameOf={name} me={snap.me} />
+          </>
+        )}
       </div>
+
+      {/* Folded away: the player's own games are already above. */}
+      <details className="mb-6 rounded-2xl border border-pd-line bg-pd-card px-4">
+        <summary className="flex min-h-14 cursor-pointer items-center font-bold">{t("invite.allGames")}</summary>
+        <div className="mt-3 space-y-5">
+          {x.rounds.map((r) => (
+            <section key={r.n}>
+              <p className="mb-2 font-bold">{roundTitle(t, r)}</p>
+              <ul className="space-y-2">{r.matches.map((m) => match(m, r, false))}</ul>
+              {r.byes.length > 0 && !isPairFormat(x.format) && (
+                <p className="mt-2 text-sm text-pd-muted">
+                  {t("t.resting")}: {r.byes.map(name).join(", ")}
+                </p>
+              )}
+            </section>
+          ))}
+        </div>
+        <div className="h-4" />
+      </details>
     </>
   );
 }

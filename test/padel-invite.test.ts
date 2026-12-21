@@ -5,6 +5,8 @@ import { apply, cleanPhone, type Action, type Env } from "../src/app/padel/core/
 import { rngFromSeed } from "../src/app/padel/core/schedule.ts";
 import { inviteSnapshot } from "../src/app/padel/core/invite.ts";
 import { arrivalTime, longDate } from "../src/app/padel/core/when.ts";
+import { netChanges } from "../src/app/padel/core/changes.ts";
+import { calendarFile } from "../src/app/padel/core/calendar.ts";
 import { publicTournament } from "../src/app/padel/core/live.ts";
 
 let clock = 0;
@@ -120,9 +122,63 @@ test("a tournament has a day and an hour, and players come 15 minutes before", (
   assert.equal(arrivalTime("21:00"), "20:45");
   assert.equal(arrivalTime("00:10"), "23:55");
   assert.equal(longDate("2026-12-27", "pt"), "Domingo, 27 de dezembro de 2026");
-  const moved = run(club, { type: "setWhen", tournamentId: t.id, date: "2027-01-02", time: "10:30" });
+  const moved = run(club, { type: "editTournament", tournamentId: t.id, date: "2027-01-02", time: "10:30" });
   assert.equal(moved.tournaments[0].date, "2027-01-02");
   for (const [date, time] of [["2026-02-30", "21:00"], ["2026-12-27", "24:00"], ["", ""]]) {
-    assert.equal(apply(club, { type: "setWhen", tournamentId: t.id, date, time }, e).ok, false);
+    assert.equal(apply(club, { type: "editTournament", tournamentId: t.id, date, time }, e).ok, false);
   }
+});
+
+test("editing a tournament records what changed, for the players' pages", () => {
+  let club = create({ date: "2026-12-27", time: "21:00" });
+  const id = club.tournaments[0].id;
+  const edit = (a: object) => (club = run(club, { type: "editTournament", tournamentId: id, ...a }));
+  edit({ name: "Natal", time: "20:30" });
+  assert.deepEqual(club.tournaments[0].changes?.map((c) => [c.field, c.from, c.to]), [["time", "21:00", "20:30"]]);
+  const seen = club.tournaments[0].changes!.at(-1)!.at;
+  edit({ time: "20:00", name: "Natal 2026", venue: "albufeira-camping" });
+  const t = club.tournaments[0];
+  assert.equal(t.name, "Natal 2026");
+  // Moved twice reads as one move for someone who missed both.
+  assert.deepEqual(netChanges(t.changes).find((c) => c.field === "time")?.from, "21:00");
+  assert.deepEqual(netChanges(t.changes, seen).find((c) => c.field === "time")?.from, "20:30");
+  edit({ time: "21:00" });
+  assert.equal(netChanges(club.tournaments[0].changes).some((c) => c.field === "time"), false);
+  assert.equal(apply(club, { type: "editTournament", tournamentId: id, name: "  " }, e).ok, false);
+  // Without personal pages there is nobody to tell.
+  const plain = create({ confirm: false, date: "2026-12-27", time: "21:00" });
+  const moved = run(plain, { type: "editTournament", tournamentId: plain.tournaments[0].id, time: "20:00" });
+  assert.equal(moved.tournaments[0].changes, undefined);
+});
+
+test("a tournament without a date can be given one", () => {
+  let club = create();
+  club = run(club, { type: "editTournament", tournamentId: club.tournaments[0].id, date: "2026-12-27" });
+  const [c] = club.tournaments[0].changes!;
+  assert.ok(c.field === "date" && c.from === undefined && c.to === "2026-12-27");
+});
+
+test("the calendar file holds the court's own hour", () => {
+  const t = create({ name: "Natal, 1; 2", date: "2026-12-27", time: "21:00" }).tournaments[0];
+  const ics = calendarFile(t)!;
+  assert.match(ics, /DTSTART:20261227T210000\r\n/);
+  assert.ok(ics.includes("SUMMARY:Padel: Natal\\, 1\\; 2"));
+  assert.ok(ics.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75));
+  assert.equal(calendarFile({ ...t, date: undefined }), null);
+});
+
+test("a player's record names only people in this tournament", () => {
+  let club = create({ confirm: false, players: ["Ana", "Bia", "Rui", "Fora"], rounds: 1 });
+  const old = club.tournaments[0];
+  club = run(club, { type: "setScore", tournamentId: old.id, matchId: old.rounds[0].matches[0].id, scoreA: 14, scoreB: 10 });
+  club = run(club, { type: "finish", tournamentId: old.id });
+  club = run(club, { type: "createTournament", name: "Novo", format: "americano", scoring: { kind: "points", total: 24 }, courts: 1, rounds: 3, players: ["Ana", "Bia", "Rui", "Zé"], confirm: true });
+  const t = club.tournaments[0];
+  const snap = inviteSnapshot(club, t.invites![t.playerIds[0]].token);
+  assert.ok(snap.state === "ok");
+  if (snap.state !== "ok") return;
+  const outsider = club.players.find((p) => p.name === "Fora")!.id;
+  assert.ok(!JSON.stringify(snap).includes(outsider));
+  assert.equal(snap.profile.total.played, 1);
+  assert.equal(snap.profile.meetings.length, 2);
 });

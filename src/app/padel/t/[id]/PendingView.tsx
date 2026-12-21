@@ -6,7 +6,7 @@ import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Page, Section, TopBar } from "../../ui/parts";
 import { IconChat, IconCheck, IconClock, IconCopy, IconMail, IconPin } from "../../ui/art";
 import { inviteUrl, mailLink, whatsappLink } from "../../ui/contact";
-import { WhenEditable } from "../../ui/When";
+import { EditableDetails } from "../../ui/EditTournament";
 import { arrivalTime, longDate } from "../../core/when.ts";
 import { PlayerSheet } from "../../players/PlayersView";
 import { isPairFormat, venueName, type Player, type Tournament } from "../../core/types.ts";
@@ -155,7 +155,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             </p>
           )}
           <div className="mt-1">
-            <WhenEditable tournament={x} />
+            <EditableDetails tournament={x} />
           </div>
           <p className="mt-4 text-4xl font-bold tabular-nums tracking-tight">
             {confirmed}
