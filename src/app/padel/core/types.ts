@@ -87,6 +87,10 @@ export interface Tournament {
   status: "pending" | "active" | "finished";
   /** Where it is played. Older tournaments don't have it. */
   venue?: VenueId;
+  /** The day ("2026-12-27") and start ("21:00"), as on the court's clock.
+      Older tournaments don't have them. See when.ts. */
+  date?: string;
+  time?: string;
   /** Confirmations, by player id. Older tournaments, and ones started without
       asking, don't have them. */
   invites?: Record<string, Invite>;

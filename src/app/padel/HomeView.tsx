@@ -5,6 +5,7 @@ import { BottomNav, LangToggle, Loading, Page, Section, TopBar } from "./ui/part
 import { CourtAction, CourtBackdrop, EmptyArt, IconClock, IconPin, IconPlus, IconTrophy, LogoTile } from "./ui/art";
 import { TiltCard } from "./ui/TiltCard";
 import { progress, standings } from "./core/standings.ts";
+import { shortDate } from "./core/when.ts";
 import { venueName, type Tournament } from "./core/types.ts";
 
 /* The home screen has one job — start a tournament — and one moment: the ball
@@ -115,7 +116,9 @@ function TournamentCard({ tournament: x }: { tournament: Tournament }) {
   const { t, nameOf, lang } = usePadel();
   const p = progress(x);
   const winner = x.status === "finished" ? standings(x, nameOf).lines[0] : null;
-  const date = new Date(x.createdAt).toLocaleDateString(lang === "pt" ? "pt-PT" : "en-GB", {
+  const date = x.date
+    ? shortDate(x.date, lang) + (x.time ? ` · ${x.time}` : "")
+    : new Date(x.createdAt).toLocaleDateString(lang === "pt" ? "pt-PT" : "en-GB", {
     day: "numeric",
     month: "short",
   });

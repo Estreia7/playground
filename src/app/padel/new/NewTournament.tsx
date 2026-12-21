@@ -12,6 +12,7 @@ import { groupStageRounds, maxCourts, suggestedRounds, teamRounds } from "../cor
 import { defaultShape, groupShapes, groupSizes, type GroupShape } from "../core/groups.ts";
 import { LIMITS, VENUES, isPairFormat, type Format, type VenueId } from "../core/types.ts";
 import { IconPin } from "../ui/art";
+import { WhenFields } from "../ui/When";
 
 const POINT_PRESETS = [16, 21, 24, 32];
 const FORMATS: Format[] = ["americano", "mexicano", "teams", "groups"];
@@ -43,6 +44,9 @@ export function NewTournament() {
   const [editingNames, setEditingNames] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [venue, setVenue] = useState<VenueId>(VENUES[0].id);
+  // Left empty on purpose: a wrong default day would go out in every invite.
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
   // Players confirm through their own link before the draw. Off for a game
   // put together on the spot, with everyone already at the court.
   const [confirm, setConfirm] = useState(true);
@@ -129,7 +133,9 @@ export function NewTournament() {
         ? t("new.needEven")
         : format === "groups" && !shape
           ? t("new.needGroups")
-          : "";
+          : !date || !time
+            ? t("new.needWhen")
+            : "";
 
   async function create() {
     if (blocker || saving) return;
@@ -145,6 +151,8 @@ export function NewTournament() {
       players,
       ...(format === "groups" && shape ? { groups: shape.groups, qualifiers: shape.qualifiers } : {}),
       venue,
+      date,
+      time,
       confirm,
     });
     if (r.ok && r.id) {
@@ -239,6 +247,10 @@ export function NewTournament() {
               </button>
             ))}
           </div>
+        </Section>
+
+        <Section title={t("new.when")}>
+          <WhenFields date={date} time={time} onDate={setDate} onTime={setTime} />
         </Section>
 
         <Section title={t("new.players")} aside={t("new.playersCount", { n })}>

@@ -4,6 +4,7 @@ import { EMPTY_CLUB, type Club } from "../src/app/padel/core/types.ts";
 import { apply, cleanPhone, type Action, type Env } from "../src/app/padel/core/actions.ts";
 import { rngFromSeed } from "../src/app/padel/core/schedule.ts";
 import { inviteSnapshot } from "../src/app/padel/core/invite.ts";
+import { arrivalTime, longDate } from "../src/app/padel/core/when.ts";
 import { publicTournament } from "../src/app/padel/core/live.ts";
 
 let clock = 0;
@@ -108,4 +109,20 @@ test("without confirmation the tournament is drawn at once, as before", () => {
   const club = create({ confirm: false });
   assert.equal(club.tournaments[0].status, "active");
   assert.equal(club.tournaments[0].invites, undefined);
+});
+
+test("a tournament has a day and an hour, and players come 15 minutes before", () => {
+  const club = create({ name: "", date: "2026-12-27", time: "21:00" });
+  const t = club.tournaments[0];
+  assert.equal(t.name, "Americano 27/12");
+  const snap = inviteSnapshot(club, t.invites![t.playerIds[0]].token);
+  assert.ok(snap.state === "ok" && snap.tournament.date === "2026-12-27" && snap.tournament.time === "21:00");
+  assert.equal(arrivalTime("21:00"), "20:45");
+  assert.equal(arrivalTime("00:10"), "23:55");
+  assert.equal(longDate("2026-12-27", "pt"), "Domingo, 27 de dezembro de 2026");
+  const moved = run(club, { type: "setWhen", tournamentId: t.id, date: "2027-01-02", time: "10:30" });
+  assert.equal(moved.tournaments[0].date, "2027-01-02");
+  for (const [date, time] of [["2026-02-30", "21:00"], ["2026-12-27", "24:00"], ["", ""]]) {
+    assert.equal(apply(club, { type: "setWhen", tournamentId: t.id, date, time }, e).ok, false);
+  }
 });

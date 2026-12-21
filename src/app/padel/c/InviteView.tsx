@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePadel } from "../ui/PadelProvider";
 import { LangToggle } from "../ui/parts";
 import { IconCheck, IconClock, IconLive, IconPin, LogoTile } from "../ui/art";
+import { When } from "../ui/When";
 import { groupName, roundTitle } from "../ui/stage.ts";
 import { isScored } from "../core/standings.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
@@ -152,6 +153,9 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
             {venue}
           </p>
         )}
+        <div className="mt-1">
+          <When date={x.date} time={x.time} arrive={x.status !== "finished"} />
+        </div>
 
         {!drawn &&
           (mine ? (

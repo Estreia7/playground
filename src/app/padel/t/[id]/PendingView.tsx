@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Page, Section, TopBar } from "../../ui/parts";
 import { IconChat, IconCheck, IconClock, IconCopy, IconMail, IconPin } from "../../ui/art";
 import { inviteUrl, mailLink, whatsappLink } from "../../ui/contact";
+import { WhenEditable } from "../../ui/When";
+import { arrivalTime, longDate } from "../../core/when.ts";
 import { PlayerSheet } from "../../players/PlayersView";
 import { isPairFormat, venueName, type Player, type Tournament } from "../../core/types.ts";
 
@@ -22,6 +24,12 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
+
+  // Arriving from the long "new tournament" form can leave the page part-way down.
+  // (Braces matter: newer browsers return a promise from scrollTo.)
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const invites = x.invites ?? {};
   const confirmed = x.playerIds.filter((id) => invites[id]?.acceptedAt).length;
@@ -47,8 +55,22 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
     else setError(errorText(t, r.error));
   }
 
-  const message = (p: Player, url: string) =>
-    t("invite.message", { name: p.name.split(" ")[0], tournament: x.name, venue: venue ?? "", url }).replace(/ \(\)/, "");
+  // Older tournaments may lack a day, an hour or a place: those lines are left out.
+  const message = (p: Player, url: string) => {
+    const details = [
+      x.date && t("invite.msgDate", { date: longDate(x.date, lang) }),
+      x.time && t("invite.msgTime", { time: x.time }),
+      venue && t("invite.msgVenue", { venue }),
+    ].filter(Boolean);
+    return [
+      t("invite.message", { name: p.name.split(" ")[0], tournament: x.name }),
+      details.join("\n"),
+      x.time && t("when.arrive", { time: arrivalTime(x.time) }),
+      t("invite.msgConfirm", { url }),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  };
 
   async function copy(id: string, url: string) {
     try {
@@ -128,10 +150,13 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
           </p>
           {venue && (
             <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-pd-ink">
-              <IconPin size={16} className="text-pd-accent" />
+              <IconPin size={18} className="shrink-0 text-pd-accent" />
               {venue}
             </p>
           )}
+          <div className="mt-1">
+            <WhenEditable tournament={x} />
+          </div>
           <p className="mt-4 text-4xl font-bold tabular-nums tracking-tight">
             {confirmed}
             <span className="text-2xl text-pd-faint">/{total}</span>

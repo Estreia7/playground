@@ -11,6 +11,7 @@ import {
   type Rng,
 } from "./schedule.ts";
 import { roundComplete, standings } from "./standings.ts";
+import { validDate, validTime } from "./when.ts";
 
 /* Every change to the club goes through `apply`: the phone sends an action,
    the server applies it to the latest saved club and returns the result. Two
@@ -34,6 +35,9 @@ export type Action =
       groups?: number;
       qualifiers?: number;
       venue?: VenueId;
+      /** "2026-12-27" and "21:00". */
+      date?: string;
+      time?: string;
       /** Ask the players to confirm first: the draw waits for them. */
       confirm?: boolean;
     }
@@ -54,6 +58,8 @@ export type Action =
   | { type: "acceptInvite"; token: string }
   /** The organiser marking someone as confirmed (they said yes in person), or not. */
   | { type: "setConfirmed"; tournamentId: string; playerId: string; on: boolean }
+  /** Sets or changes the day and start time. */
+  | { type: "setWhen"; tournamentId: string; date: string; time: string }
   /** The organiser drawing without waiting for everyone. */
   | { type: "drawNow"; tournamentId: string };
 
@@ -77,6 +83,7 @@ export type ErrorCode =
   | "sameTournament"
   | "badPhone"
   | "badEmail"
+  | "badWhen"
   | "notPending"
   | "pending";
 
@@ -165,6 +172,12 @@ export function apply(club: Club, action: Action, env: Env): Result {
       const next: Invite = action.on ? { ...inv, acceptedAt: inv.acceptedAt ?? env.now() } : { token: inv.token };
       return settle(club, { ...t, invites: { ...t.invites, [action.playerId]: next } }, env);
     }
+    case "setWhen": {
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t) return fail("notFound");
+      if (!validDate(action.date) || !validTime(action.time)) return fail("badWhen");
+      return { ok: true, club: replace(club, { ...t, date: action.date, time: action.time }), id: t.id };
+    }
     case "drawNow": {
       const t = club.tournaments.find((x) => x.id === action.tournamentId);
       if (!t) return fail("notFound");
@@ -231,10 +244,11 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
   });
 
   if (a.venue !== undefined && !VENUES.some((v) => v.id === a.venue)) return fail("badRequest");
+  if ((a.date !== undefined && !validDate(a.date)) || (a.time !== undefined && !validTime(a.time))) return fail("badWhen");
 
   const t: Tournament = {
     id: env.newId(),
-    name: cleanName(a.name) || defaultName(a.format, env.now()),
+    name: cleanName(a.name) || defaultName(a.format, a.date ?? env.now()),
     format: a.format,
     scoring,
     courts: a.courts,
@@ -245,6 +259,8 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
     createdAt: env.now(),
   };
   if (a.venue) t.venue = a.venue;
+  if (a.date) t.date = a.date;
+  if (a.time) t.time = a.time;
   // Pairs are who the organiser put together; groups are drawn later.
   if (isPairFormat(a.format)) {
     t.teams = [];

@@ -13,6 +13,7 @@ import { isPairFormat, type Match, type Round, type Tournament } from "../../cor
 import { groupName, koKey, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
 import { PendingView } from "./PendingView";
+import { WhenEditable } from "../../ui/When";
 
 type Tab = "games" | "table";
 
@@ -200,6 +201,12 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
               <IconTrophy size={26} className="shrink-0" />
               <span className="min-w-0 truncate">{champion.ids.map(nameOf).join(" / ")}</span>
             </p>
+          </div>
+        )}
+
+        {tab === "games" && !finished && (
+          <div className="mb-4 rounded-2xl border border-pd-line bg-pd-card px-4 py-2">
+            <WhenEditable tournament={x} />
           </div>
         )}
 
