@@ -4,21 +4,22 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ThinkingOrb } from "thinking-orbs";
 import { usePadel } from "../ui/PadelProvider";
 import { groupName } from "../ui/stage.ts";
-import type { InviteSnapshot } from "../core/invite.ts";
+import type { Tournament } from "../core/types.ts";
 import { Court } from "./Court";
 import { buildReveal, FLIGHT_MS, schedule, type Board, type Opening } from "./reveal.ts";
 
-/* The draw ceremony, played the first time a player sees the draw.
+/* The draw ceremony, played the first time a player, or the organiser, sees
+   the draw.
 
    The orb is the bag the balls come out of. It shuffles the names, then serves
    one ball per player (or pair) onto the board, and ends on a court seen from
-   above with the player's own first match on it.
+   above with the player's own first match on it. The organiser has no match of
+   their own here: theirs ends on the full board.
 
    Nothing is decided here: the draw was made on the server and this replays
    it. The page underneath is already complete, so skipping loses nothing. */
 
-type Ok = Extract<InviteSnapshot, { state: "ok" }>;
-type Phase = "mix" | "deal" | "mine";
+type Phase = "mix" | "deal" | "end";
 
 const MIX_MS = 2600;
 const TICK_MS = 110;
@@ -53,21 +54,34 @@ function useOnceVisible() {
   return seen;
 }
 
-export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
+export function DrawReveal({
+  tournament,
+  me,
+  names: latestNames,
+  photos,
+  onDone,
+}: {
+  tournament: Tournament;
+  /** The player watching; null for the organiser. */
+  me: string | null;
+  names: Record<string, string>;
+  photos: Record<string, string>;
+  onDone: () => void;
+}) {
   const { t } = usePadel();
   const reduced = useReducedMotion();
   const visible = useOnceVisible();
   // Frozen on open: a score arriving mid-ceremony must not restart it.
-  const [plan] = useState(() => buildReveal(snap.tournament, snap.me));
-  const [names] = useState(snap.names);
-  const [title] = useState(snap.tournament.name);
+  const [plan] = useState(() => buildReveal(tournament, me));
+  const [names] = useState(latestNames);
+  const [title] = useState(tournament.name);
   const [played, setPhase] = useState<Phase>("mix");
   const [launched, setLaunched] = useState(0);
   const [landed, setLanded] = useState(0);
   const [tick, setTick] = useState(0);
 
   // Without motion there is no show to sit through, only the result.
-  const phase: Phase = reduced ? "mine" : played;
+  const phase: Phase = reduced ? "end" : played;
 
   const dialog = useRef<HTMLDivElement>(null);
   const orb = useRef<HTMLDivElement>(null);
@@ -97,7 +111,7 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
       });
       at(start + launch[i] + FLIGHT_MS, () => setLanded(i + 1));
     });
-    at(start + total + SETTLE_MS, () => setPhase("mine"));
+    at(start + total + SETTLE_MS, () => setPhase("end"));
 
     return () => {
       window.clearInterval(roulette);
@@ -122,15 +136,20 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
   // Keep the keyboard inside: on the dialog during the show, on the way out
   // once there is one.
   useEffect(() => {
-    if (phase === "mine") action.current?.focus({ preventScroll: true });
+    if (phase === "end") action.current?.focus({ preventScroll: true });
     else dialog.current?.focus({ preventScroll: true });
   }, [phase]);
 
   const current = launched > 0 ? plan.steps[launched - 1] : null;
   // A small draw has the room for bigger names.
   const roomy = plan.boards.length <= 4;
-  const label = (b: Board) =>
-    b.kind === "group" ? groupName(t, b.group) : b.kind === "court" ? t("t.court", { n: b.court }) : t("reveal.rest");
+  // One court alone sits in the middle; the organiser's computer has room for more.
+  const boardCols =
+    plan.boards.length === 1 ? "mx-auto max-w-xs grid-cols-1" : `grid-cols-2 ${me === null && plan.boards.length > 2 ? "lg:grid-cols-3" : ""}`;
+  // The whole draw is one match: the organiser gets the court too.
+  const only = me === null && plan.boards.length === 1 && plan.boards[0].kind === "court" ? plan.boards[0] : null;
+  const sides = only?.slots.flat() ?? [];
+  const label = (b: Board) => (b.kind === "group" ? groupName(t, b.group) : b.kind === "court" ? t("t.court", { n: b.court }) : t("reveal.rest"));
 
   return (
     <div
@@ -142,9 +161,26 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
       data-phase={phase}
       className="pd-reveal fixed inset-0 z-50 overflow-hidden outline-none"
     >
-      <div className="mx-auto flex h-full max-w-xl flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
-        {phase === "mine" ? (
-          <Mine opening={plan.opening} resting={plan.resting} name={name} photos={snap.photos} />
+      <div
+        className={`mx-auto flex h-full max-w-xl flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] ${me === null ? "lg:max-w-3xl" : ""}`}
+      >
+        {phase === "end" && me !== null ? (
+          <Mine opening={plan.opening} resting={plan.resting} name={name} photos={photos} />
+        ) : phase === "end" && only ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+            <h2 role="status" className="text-balance text-3xl font-bold tracking-tight">
+              {t("reveal.done")}
+            </h2>
+            <p className="mt-1.5 text-lg text-pd-ink2">{label(only)}</p>
+            <Court
+              us={sides.slice(2)}
+              them={sides.slice(0, 2)}
+              name={name}
+              photos={photos}
+              neutral
+              className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]"
+            />
+          </div>
         ) : (
           <>
             <div className="pd-reveal-stage relative shrink-0 text-center">
@@ -165,8 +201,13 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
               </div>
             ) : (
               <>
-                <div className="flex h-[4.5rem] shrink-0 flex-col items-center justify-center text-center" aria-hidden="true">
-                  {current && (
+                <div className="flex h-[4.5rem] shrink-0 flex-col items-center justify-center text-center" aria-hidden={phase !== "end"}>
+                  {phase === "end" && (
+                    <h2 role="status" className="pd-reveal-call text-balance text-3xl font-bold tracking-tight">
+                      {t("reveal.done")}
+                    </h2>
+                  )}
+                  {phase !== "end" && current && (
                     <div key={launched} className="pd-reveal-call max-w-full">
                       <p className={`line-clamp-2 text-balance text-xl font-bold leading-tight ${current.mine ? "text-pd-accent" : "text-pd-ink"}`}>
                         {current.ids.map(name).join(" / ")}
@@ -178,16 +219,20 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
                     </div>
                   )}
                 </div>
-                <div ref={board} className="min-h-0 flex-1 overflow-y-auto" aria-hidden="true">
-                  <div className="grid grid-cols-2 gap-2">
+                <div ref={board} className="min-h-0 flex-1 overflow-y-auto" aria-hidden={phase !== "end"}>
+                  <div className={`grid gap-2 ${boardCols}`}>
                     {plan.boards.map((b, bi) => (
-                      <section key={bi} className="pd-rise overflow-hidden rounded-xl border border-pd-line bg-pd-card" style={{ ["--i" as string]: bi }}>
+                      <section
+                        key={bi}
+                        className="pd-rise overflow-hidden rounded-xl border border-pd-line bg-pd-card"
+                        style={{ ["--i" as string]: bi }}
+                      >
                         <h3 className="border-b border-pd-line bg-pd-sunken/60 px-3 py-1.5 text-sm font-bold">{label(b)}</h3>
                         <ul className="p-1">
                           {b.slots.map((ids, si) => {
                             const step = plan.steps.findIndex((s) => s.board === bi && s.slot === si);
-                            const shown = step >= 0 && step < landed;
-                            const mine = ids.includes(snap.me);
+                            const shown = phase === "end" || (step >= 0 && step < landed);
+                            const mine = me !== null && ids.includes(me);
                             // The line between the two sides of a match.
                             const net = b.kind === "court" && si === b.slots.length / 2;
                             return (
@@ -224,12 +269,12 @@ export function DrawReveal({ snap, onDone }: { snap: Ok; onDone: () => void }) {
             type="button"
             onClick={onDone}
             className={
-              phase === "mine"
-                ? "min-h-14 w-full rounded-2xl bg-pd-accent text-lg font-bold text-white active:brightness-95"
+              phase === "end"
+                ? "min-h-14 w-full rounded-2xl bg-pd-accent lg:max-w-sm text-lg font-bold text-white active:brightness-95"
                 : "min-h-11 rounded-xl px-5 text-sm font-semibold text-pd-muted active:bg-pd-ink/5"
             }
           >
-            {phase === "mine" ? t("reveal.open") : t("creating.skip")}
+            {phase === "end" ? t(me === null ? "reveal.toTournament" : "reveal.open") : t("creating.skip")}
           </button>
         </div>
       </div>
@@ -322,9 +367,7 @@ function Mine({
         {opening && <p className="mt-1.5 text-lg text-pd-ink2">{where}</p>}
         {opening && resting && <p className="mt-1 text-pd-muted">{t("reveal.restFirst")}</p>}
       </div>
-      {opening && (
-        <Court us={opening.us} them={opening.them} name={name} photos={photos} className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]" />
-      )}
+      {opening && <Court us={opening.us} them={opening.them} name={name} photos={photos} className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]" />}
     </div>
   );
 }

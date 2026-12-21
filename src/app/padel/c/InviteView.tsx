@@ -9,6 +9,7 @@ import { GroupsStandings, StandingsTable } from "../ui/StandingsTables";
 import { ChangeAlert, ChangeLog } from "./Changes";
 import { HowToPlay, NextMatch, Record, Standing, Ticket, type Ok } from "./PlayerCards";
 import { DrawReveal } from "./DrawReveal";
+import { hasSeen, markSeen } from "./seen.ts";
 import { Avatar } from "../ui/Avatar";
 import { MyPhoto } from "./MyPhoto";
 import { groupName, roundTitle } from "../ui/stage.ts";
@@ -20,24 +21,6 @@ import { isPairFormat, type Match, type Round } from "../core/types.ts";
    the button to say yes. After it: their next match, where they stand, and the
    whole draw. In both, when and where, how it is played, and their record. It all updates live, so the page left open in
    a pocket turns into the draw the moment the last player confirms. */
-
-/* Whether this phone has already watched the draw on this link. Kept on the
-   device; where storage is blocked it simply plays again next visit. */
-const seenKey = (token: string) => `padel-draw-seen:${token}`;
-function hasSeen(token: string) {
-  try {
-    return localStorage.getItem(seenKey(token)) !== null;
-  } catch {
-    return false;
-  }
-}
-function markSeen(token: string) {
-  try {
-    localStorage.setItem(seenKey(token), "1");
-  } catch {
-    // private browsing; the state below still closes it for this visit
-  }
-}
 
 export function InviteView({ token }: { token: string }) {
   const { t } = usePadel();
@@ -168,7 +151,7 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
 
   return (
     <>
-      {revealing && <DrawReveal snap={snap} onDone={endReveal} />}
+      {revealing && <DrawReveal tournament={x} me={me} names={snap.names} photos={snap.photos} onDone={endReveal} />}
       <main inert={revealing}>
         <ChangeAlert tournament={x} token={token} />
         <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">

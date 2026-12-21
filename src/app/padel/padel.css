@@ -891,7 +891,7 @@
   transform: translateY(26dvh) scale(1.45);
 }
 
-.pd-reveal[data-phase="deal"] .pd-reveal-orbiter {
+.pd-reveal:not([data-phase="mix"]) .pd-reveal-orbiter {
   transform: translateY(40px) scale(0.2);
   opacity: 0;
 }

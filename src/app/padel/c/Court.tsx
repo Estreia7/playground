@@ -1,18 +1,21 @@
 import { Avatar } from "../ui/Avatar";
 
 /** One match on a court seen from above, the player's side nearest. `us[0]` is
-    whoever the page belongs to. */
+    whoever the page belongs to, unless it is nobody's in particular. */
 export function Court({
   us,
   them,
   name,
   photos = {},
+  neutral = false,
   className = "",
 }: {
   us: readonly string[];
   them: readonly string[];
   name: (id: string) => string;
   photos?: Record<string, string>;
+  /** The organiser is looking: nobody stands out. */
+  neutral?: boolean;
   className?: string;
 }) {
   const player = (id: string, me: boolean) => (
@@ -37,7 +40,7 @@ export function Court({
         <path d="M0 67.5H100" stroke="#ffffff" strokeWidth="5" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="relative grid grid-cols-2">{them.map((id) => player(id, false))}</div>
-      <div className="relative grid grid-cols-2">{us.map((id, i) => player(id, i === 0))}</div>
+      <div className="relative grid grid-cols-2">{us.map((id, i) => player(id, !neutral && i === 0))}</div>
       <span className="pd-reveal-rally absolute left-1/2 top-1/2" aria-hidden="true">
         <span className="pd-reveal-ball block" />
       </span>

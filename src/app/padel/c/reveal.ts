@@ -9,9 +9,7 @@ import type { Tournament } from "../core/types.ts";
    first. With individuals, each player's court and partner. */
 
 export type Board =
-  | { kind: "group"; group: number; slots: string[][] }
-  | { kind: "court"; court: number; slots: string[][] }
-  | { kind: "rest"; slots: string[][] };
+  { kind: "group"; group: number; slots: string[][] } | { kind: "court"; court: number; slots: string[][] } | { kind: "rest"; slots: string[][] };
 
 export interface Step {
   board: number;
@@ -39,7 +37,9 @@ export interface Reveal {
   resting: boolean;
 }
 
-export function buildReveal(t: Tournament, me: string): Reveal {
+/** `me` is the player watching, or null for the organiser, who has no ball or
+    match of their own in it. */
+export function buildReveal(t: Tournament, me: string | null): Reveal {
   const first = t.rounds[0];
   const single = (ids: readonly string[]) => ids.map((id) => [id]);
   let boards: Board[];
@@ -63,7 +63,7 @@ export function buildReveal(t: Tournament, me: string): Reveal {
   const steps: Step[] = [];
   const add = (board: number, slot: number) => {
     const ids = boards[board].slots[slot];
-    if (ids) steps.push({ board, slot, ids, mine: ids.includes(me) });
+    if (ids) steps.push({ board, slot, ids, mine: me !== null && ids.includes(me) });
   };
   if (t.groups) {
     // One pair into each group in turn, the way a real draw goes round the pots.
@@ -75,6 +75,7 @@ export function buildReveal(t: Tournament, me: string): Reveal {
 
   let opening: Opening | null = null;
   for (const r of t.rounds) {
+    if (me === null) break;
     const m = r.matches.find((x) => x.a.includes(me) || x.b.includes(me));
     if (!m) continue;
     const [us, them] = m.a.includes(me) ? [m.a, m.b] : [m.b, m.a];
@@ -88,7 +89,7 @@ export function buildReveal(t: Tournament, me: string): Reveal {
     break;
   }
 
-  return { boards, steps, opening, resting: !!first?.byes.includes(me) };
+  return { boards, steps, opening, resting: me !== null && !!first?.byes.includes(me) };
 }
 
 /** When each ball leaves the orb, in ms from the start of the deal. A small

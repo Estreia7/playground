@@ -66,3 +66,14 @@ test("the biggest draw still ends in about seven seconds", () => {
   const t = draw("americano", 40);
   assert.ok(schedule(buildReveal(t, t.playerIds[0]).steps).total <= 7000 + FLIGHT_MS);
 });
+
+test("the organiser watches the same draw, with no ball or match of their own", () => {
+  for (const [format, players, over] of cases) {
+    const t = draw(format, players, over);
+    const r = buildReveal(t, null);
+    assert.deepEqual(r.boards, buildReveal(t, t.playerIds[0]).boards);
+    assert.ok(r.steps.every((s) => !s.mine));
+    assert.equal(r.opening, null);
+    assert.equal(r.resting, false);
+  }
+});

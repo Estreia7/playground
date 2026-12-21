@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Loading, Page, TopBar, useWide } from "../../ui/parts";
 import { IconLive, IconShare, IconTrophy } from "../../ui/art";
 import { SharePanel } from "../../share/SharePanel";
+import { DrawReveal } from "../../c/DrawReveal";
+import { hasSeen, markSeen, organiserKey } from "../../c/seen.ts";
 import { LiveSheet } from "../../live/LiveSheet";
 import { average, diff, groupTable, isScored, progress, roundComplete, standings } from "../../core/standings.ts";
 import { nextKnockout } from "../../core/groups.ts";
@@ -44,7 +46,7 @@ export function TournamentView() {
     );
   }
   if (tournament.status === "pending") return <PendingView tournament={tournament} />;
-  return <Loaded tournament={tournament} />;
+  return <Loaded key={tournament.id} tournament={tournament} />;
 }
 
 /** The round to open on: the first one still missing a score. */
@@ -53,7 +55,7 @@ function firstOpenRound(x: Tournament): number {
 }
 
 function Loaded({ tournament: x }: { tournament: Tournament }) {
-  const { t, act, nameOf } = usePadel();
+  const { t, act, nameOf, photoOf } = usePadel();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("games");
   const [roundN, setRoundN] = useState(() => firstOpenRound(x));
@@ -81,6 +83,18 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
   const last = x.rounds[x.rounds.length - 1];
   const p = progress(x);
   const complete = p.scored === p.total;
+  // The ceremony, once per device, for a draw that waited for the players. One
+  // made on the spot had its own scene on creation, and once there are scores
+  // the draw is old news. Worked out while rendering, so the draw is never
+  // glimpsed before its show.
+  const [seen, setSeen] = useState(() => hasSeen(organiserKey(x.id)));
+  const [replaying, setReplaying] = useState(false);
+  const revealing = replaying || (!seen && !!x.invites && x.status === "active" && p.scored === 0);
+  const endReveal = useCallback(() => {
+    markSeen(organiserKey(x.id));
+    setSeen(true);
+    setReplaying(false);
+  }, [x.id]);
   const finished = x.status === "finished";
   const canDraw = x.format === "mexicano" && !finished && !!last && roundComplete(x, last.n);
   // Mexicano can always draw another round, so "done" means the planned ones
@@ -109,200 +123,220 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
 
   return (
     <>
-      <TopBar
-        title={x.name}
-        back="/padel"
-        right={
-          <>
-            <button
-              type="button"
-              onClick={() => setShowLive(true)}
-              aria-label={t("live.title")}
-              className={`relative flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-bold ${
-                x.live?.on ? "border-pd-accent/50 text-pd-accent" : "border-pd-line text-pd-ink2"
-              } active:bg-pd-sunken`}
-            >
-              <IconLive size={18} />
-              <span className="hidden min-[400px]:inline">{t("live.button")}</span>
-              {x.live?.on && <span className="pd-live-dot absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-pd-accent" aria-hidden />}
-            </button>
-            <button
-              ref={shareButton}
-              type="button"
-              onClick={() => setSharing(true)}
-              className="flex min-h-11 items-center gap-2 rounded-xl bg-pd-ink px-3.5 text-sm font-bold text-pd-on-ink active:bg-pd-ink-press"
-            >
-              <IconShare size={18} />
-              {t("share.button")}
-            </button>
-          </>
-        }
-      />
-      {showLive && <LiveSheet tournament={x} onClose={() => setShowLive(false)} />}
-      {sharing && (
-        <SharePanel
-          tournament={x}
-          onClose={() => {
-            setSharing(false);
-            // Put focus back where it came from.
-            window.setTimeout(() => shareButton.current?.focus(), 0);
-          }}
-        />
-      )}
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-10 border-b border-pd-line bg-pd-page/95 backdrop-blur">
-        <div className="mx-auto max-w-xl px-4 py-2 lg:max-w-6xl 2xl:max-w-[88rem] lg:px-8">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-pd-sunken p-1 lg:hidden" role="tablist">
-            {(["games", "table"] as const).map((k) => (
+      <div inert={revealing}>
+        <TopBar
+          title={x.name}
+          back="/padel"
+          right={
+            <>
               <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className={`min-h-11 rounded-lg text-base font-semibold ${tab === k ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
+                type="button"
+                onClick={() => setShowLive(true)}
+                aria-label={t("live.title")}
+                className={`relative flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-bold ${
+                  x.live?.on ? "border-pd-accent/50 text-pd-accent" : "border-pd-line text-pd-ink2"
+                } active:bg-pd-sunken`}
               >
-                {t(k === "games" ? "t.games" : "t.table")}
+                <IconLive size={18} />
+                <span className="hidden min-[400px]:inline">{t("live.button")}</span>
+                {x.live?.on && <span className="pd-live-dot absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-pd-accent" aria-hidden />}
               </button>
-            ))}
-          </div>
-          {(wide || tab === "games") && (
-            <div ref={pills} className="-mx-4 mt-2 flex gap-2 lg:mx-0 lg:mt-0 lg:px-0 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-              {x.rounds.map((r) => {
-                const done = r.matches.every(isScored);
-                const on = r.n === round.n;
-                return (
-                  <button
-                    key={r.n}
-                    data-round={r.n}
-                    onClick={() => setRoundN(r.n)}
-                    aria-pressed={on}
-                    aria-label={r.ko ? t(koKey(r.ko)) : undefined}
-                    className={`min-h-10 min-w-12 shrink-0 rounded-full px-3 text-base font-bold tabular-nums ${
-                      on ? "bg-pd-ink text-pd-on-ink" : done ? "bg-pd-sunken text-pd-accent" : "bg-pd-card text-pd-muted"
-                    }`}
-                  >
-                    {r.ko ? t(koKey(r.ko, ".short")) : r.n}
-                    {done && !on ? " ✓" : ""}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <Page nav={false}>
-        {champion && (
-          <div className="mb-4 rounded-2xl border border-pd-accent/40 bg-pd-accent/10 p-4 text-center">
-            <p className="text-sm uppercase tracking-wider text-pd-accent">{t(champion.ids.length > 1 ? "t.champions" : "t.champion")}</p>
-            <p className="mt-1 flex items-center justify-center gap-2 text-2xl font-bold text-pd-accent">
-              <IconTrophy size={26} className="shrink-0" />
-              <span className="min-w-0 truncate">{champion.ids.map(nameOf).join(" / ")}</span>
-            </p>
-          </div>
+              <button
+                ref={shareButton}
+                type="button"
+                onClick={() => setSharing(true)}
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-pd-ink px-3.5 text-sm font-bold text-pd-on-ink active:bg-pd-ink-press"
+              >
+                <IconShare size={18} />
+                {t("share.button")}
+              </button>
+            </>
+          }
+        />
+        {showLive && <LiveSheet tournament={x} onClose={() => setShowLive(false)} />}
+        {sharing && (
+          <SharePanel
+            tournament={x}
+            onClose={() => {
+              setSharing(false);
+              // Put focus back where it came from.
+              window.setTimeout(() => shareButton.current?.focus(), 0);
+            }}
+          />
         )}
-
-        {/* On a computer the games and the table sit side by side. */}
-        <div className="lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-8">
-          <div>
-            {(wide || tab === "games") && !finished && (
-              <div className="mb-4 rounded-2xl border border-pd-line bg-pd-card px-4 py-2">
-                <EditableDetails tournament={x} />
+        <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-16 z-10 border-b border-pd-line bg-pd-page/95 backdrop-blur">
+          <div className="mx-auto max-w-xl px-4 py-2 lg:max-w-6xl 2xl:max-w-[88rem] lg:px-8">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-pd-sunken p-1 lg:hidden" role="tablist">
+              {(["games", "table"] as const).map((k) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={tab === k}
+                  onClick={() => setTab(k)}
+                  className={`min-h-11 rounded-lg text-base font-semibold ${tab === k ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
+                >
+                  {t(k === "games" ? "t.games" : "t.table")}
+                </button>
+              ))}
+            </div>
+            {(wide || tab === "games") && (
+              <div ref={pills} className="-mx-4 mt-2 flex gap-2 lg:mx-0 lg:mt-0 lg:px-0 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+                {x.rounds.map((r) => {
+                  const done = r.matches.every(isScored);
+                  const on = r.n === round.n;
+                  return (
+                    <button
+                      key={r.n}
+                      data-round={r.n}
+                      onClick={() => setRoundN(r.n)}
+                      aria-pressed={on}
+                      aria-label={r.ko ? t(koKey(r.ko)) : undefined}
+                      className={`min-h-10 min-w-12 shrink-0 rounded-full px-3 text-base font-bold tabular-nums ${
+                        on ? "bg-pd-ink text-pd-on-ink" : done ? "bg-pd-sunken text-pd-accent" : "bg-pd-card text-pd-muted"
+                      }`}
+                    >
+                      {r.ko ? t(koKey(r.ko, ".short")) : r.n}
+                      {done && !on ? " ✓" : ""}
+                    </button>
+                  );
+                })}
               </div>
             )}
+          </div>
+        </div>
 
-            {wide || tab === "games" ? <RoundView tournament={x} round={round} totalRounds={totalRounds} onEdit={setEditing} /> : table}
-
-            {error && (
-              <p role="alert" className="mt-4 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
-                {error}
+        <Page nav={false}>
+          {champion && (
+            <div className="mb-4 rounded-2xl border border-pd-accent/40 bg-pd-accent/10 p-4 text-center">
+              <p className="text-sm uppercase tracking-wider text-pd-accent">{t(champion.ids.length > 1 ? "t.champions" : "t.champion")}</p>
+              <p className="mt-1 flex items-center justify-center gap-2 text-2xl font-bold text-pd-accent">
+                <IconTrophy size={26} className="shrink-0" />
+                <span className="min-w-0 truncate">{champion.ids.map(nameOf).join(" / ")}</span>
               </p>
-            )}
+            </div>
+          )}
 
-            {/* What to do next, in order of how likely it is. */}
-            <div className="mt-6 space-y-3">
-              {(wide || tab === "games") && round.matches.every(isScored) && round.n < last.n && (
-                <button
-                  onClick={() => setRoundN(round.n + 1)}
-                  className="min-h-14 w-full rounded-2xl bg-pd-sunken text-lg font-bold active:bg-pd-line-strong"
-                >
-                  {following?.ko ? t(`ko.goTo.${following.ko as 2 | 4 | 8}`) : t("t.nextRoundBtn", { n: round.n + 1 })} →
-                </button>
-              )}
-
-              {canDraw && ((!wide && tab === "table") || round.n === last.n) && (
-                <div>
-                  <button
-                    disabled={busy}
-                    onClick={() => run({ type: "nextRound", tournamentId: x.id }, () => setRoundN(last.n + 1))}
-                    className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-50"
-                  >
-                    🎲 {t("t.generate", { n: last.n + 1 })}
-                  </button>
-                  <p className="mt-1.5 text-center text-sm text-pd-muted">{t("t.generateHint")}</p>
+          {/* On a computer the games and the table sit side by side. */}
+          <div className="lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-8">
+            <div>
+              {(wide || tab === "games") && !finished && (
+                <div className="mb-4 rounded-2xl border border-pd-line bg-pd-card px-4 py-2">
+                  <EditableDetails tournament={x} />
+                  {x.invites && (
+                    <button
+                      type="button"
+                      onClick={() => setReplaying(true)}
+                      className="-mx-2 min-h-11 rounded-xl px-2 text-sm font-semibold text-pd-accent active:bg-pd-sunken"
+                    >
+                      {t("reveal.again")}
+                    </button>
+                  )}
                 </div>
               )}
 
-              {readyToFinish && (
-                <button
-                  disabled={busy}
-                  onClick={() => run({ type: "finish", tournamentId: x.id }, () => setTab("table"))}
-                  className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-50"
-                >
-                  🏁 {t("t.finish")}
-                </button>
+              {wide || tab === "games" ? <RoundView tournament={x} round={round} totalRounds={totalRounds} onEdit={setEditing} /> : table}
+
+              {error && (
+                <p role="alert" className="mt-4 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
+                  {error}
+                </p>
               )}
 
-              {finished && <p className="text-center text-sm text-pd-muted">{t("t.editAfter")}</p>}
-
-              <div className="flex gap-3 pt-6">
-                {finished ? (
+              {/* What to do next, in order of how likely it is. */}
+              <div className="mt-6 space-y-3">
+                {(wide || tab === "games") && round.matches.every(isScored) && round.n < last.n && (
                   <button
-                    disabled={busy}
-                    onClick={() => run({ type: "reopen", tournamentId: x.id })}
-                    className="min-h-12 flex-1 rounded-xl border border-pd-line font-semibold text-pd-ink2"
+                    onClick={() => setRoundN(round.n + 1)}
+                    className="min-h-14 w-full rounded-2xl bg-pd-sunken text-lg font-bold active:bg-pd-line-strong"
                   >
-                    {t("t.reopen")}
+                    {following?.ko ? t(`ko.goTo.${following.ko as 2 | 4 | 8}`) : t("t.nextRoundBtn", { n: round.n + 1 })} →
                   </button>
-                ) : (
-                  !readyToFinish && (
+                )}
+
+                {canDraw && ((!wide && tab === "table") || round.n === last.n) && (
+                  <div>
                     <button
                       disabled={busy}
-                      onClick={() => {
-                        const missing = p.total - p.scored;
-                        if (missing === 0 || window.confirm(t("t.confirmFinishEarly", { n: missing }))) {
-                          run({ type: "finish", tournamentId: x.id }, () => setTab("table"));
-                        }
-                      }}
+                      onClick={() => run({ type: "nextRound", tournamentId: x.id }, () => setRoundN(last.n + 1))}
+                      className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-50"
+                    >
+                      🎲 {t("t.generate", { n: last.n + 1 })}
+                    </button>
+                    <p className="mt-1.5 text-center text-sm text-pd-muted">{t("t.generateHint")}</p>
+                  </div>
+                )}
+
+                {readyToFinish && (
+                  <button
+                    disabled={busy}
+                    onClick={() => run({ type: "finish", tournamentId: x.id }, () => setTab("table"))}
+                    className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-50"
+                  >
+                    🏁 {t("t.finish")}
+                  </button>
+                )}
+
+                {finished && <p className="text-center text-sm text-pd-muted">{t("t.editAfter")}</p>}
+
+                <div className="flex gap-3 pt-6">
+                  {finished ? (
+                    <button
+                      disabled={busy}
+                      onClick={() => run({ type: "reopen", tournamentId: x.id })}
                       className="min-h-12 flex-1 rounded-xl border border-pd-line font-semibold text-pd-ink2"
                     >
-                      {t("t.finishEarly")}
+                      {t("t.reopen")}
                     </button>
-                  )
-                )}
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(t("t.confirmDelete", { name: x.name }))) {
-                      run({ type: "deleteTournament", tournamentId: x.id }, () => router.push("/padel"));
-                    }
-                  }}
-                  className="min-h-12 flex-1 rounded-xl border border-pd-danger/30 font-semibold text-pd-danger"
-                >
-                  {t("t.delete")}
-                </button>
+                  ) : (
+                    !readyToFinish && (
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          const missing = p.total - p.scored;
+                          if (missing === 0 || window.confirm(t("t.confirmFinishEarly", { n: missing }))) {
+                            run({ type: "finish", tournamentId: x.id }, () => setTab("table"));
+                          }
+                        }}
+                        className="min-h-12 flex-1 rounded-xl border border-pd-line font-semibold text-pd-ink2"
+                      >
+                        {t("t.finishEarly")}
+                      </button>
+                    )
+                  )}
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm(t("t.confirmDelete", { name: x.name }))) {
+                        run({ type: "deleteTournament", tournamentId: x.id }, () => router.push("/padel"));
+                      }
+                    }}
+                    className="min-h-12 flex-1 rounded-xl border border-pd-danger/30 font-semibold text-pd-danger"
+                  >
+                    {t("t.delete")}
+                  </button>
+                </div>
               </div>
             </div>
+            {wide && (
+              <aside className="lg:sticky lg:top-40">
+                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("t.table")}</h2>
+                {table}
+              </aside>
+            )}
           </div>
-          {wide && (
-            <aside className="lg:sticky lg:top-40">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-pd-muted">{t("t.table")}</h2>
-              {table}
-            </aside>
-          )}
-        </div>
-      </Page>
+        </Page>
 
-      {editing && <ScoreSheet tournament={x} match={editing} round={round} onClose={() => setEditing(null)} />}
+        {editing && <ScoreSheet tournament={x} match={editing} round={round} onClose={() => setEditing(null)} />}
+      </div>
+      {revealing && (
+        <DrawReveal
+          tournament={x}
+          me={null}
+          names={Object.fromEntries(x.playerIds.map((id) => [id, nameOf(id)]))}
+          photos={Object.fromEntries(x.playerIds.flatMap((id) => (photoOf(id) ? [[id, photoOf(id)!]] : [])))}
+          onDone={endReveal}
+        />
+      )}
     </>
   );
 }
