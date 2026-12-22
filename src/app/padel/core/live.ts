@@ -1,5 +1,5 @@
 import { isPairFormat, type Match, type Pair, type Round, type Tournament } from "./types.ts";
-import { BRACKET } from "./groups.ts";
+import { BRACKET, koPlaces, koSize } from "./groups.ts";
 import { groupTable, isScored, winnerOf } from "./standings.ts";
 
 /* The live screen: what it is sent, and what it works out from that.
@@ -145,9 +145,7 @@ export function changedMatches(before: Tournament | null, after: Tournament): st
 /** The last `n` scores saved, newest first. Scores saved before timestamps
     existed fall back to play order (later rounds, later courts are newer). */
 export function recent(t: Tournament, n = 6): { m: Match; r: Round }[] {
-  const all = t.rounds.flatMap((r, ri) =>
-    r.matches.map((m, mi) => ({ m, r, order: ri * 1000 + mi })).filter(({ m }) => isScored(m)),
-  );
+  const all = t.rounds.flatMap((r, ri) => r.matches.map((m, mi) => ({ m, r, order: ri * 1000 + mi })).filter(({ m }) => isScored(m)));
   all.sort((x, y) => {
     const a = x.m.scoredAt ?? "";
     const b = y.m.scoredAt ?? "";
@@ -170,7 +168,9 @@ export interface Seed {
 export interface Slot {
   /** Pairs left when this match is played: 8, 4 or 2. */
   ko: number;
-  /** Position in its round, top to bottom. */
+  /** Matches between pairs already beaten: the best place it can give. */
+  place?: number;
+  /** Position among the matches for the same places, top to bottom. */
   index: number;
   match: Match | null;
   /** Before the first knockout round is drawn: where its pairs come from. */
@@ -182,9 +182,8 @@ export interface Slot {
     bracket always has its full shape. */
 export function bracket(t: Tournament): Slot[][] {
   const groups = t.groups?.length ?? 0;
-  const q = t.qualifiers ?? 0;
-  const first = groups * q;
-  if (t.format !== "groups" || first < 2) return [];
+  const first = koSize(t);
+  if (first < 2) return [];
   const tables = Array.from({ length: groups }, (_, g) => groupTable(t, g));
   const seed = (s: number): Seed => {
     const place = Math.floor((s - 1) / groups);
@@ -201,12 +200,36 @@ export function bracket(t: Tournament): Slot[][] {
         ko,
         index,
         match: round?.matches[index] ?? null,
-        seeds: ko === first && !round ? ([seed(BRACKET[first][index][0]), seed(BRACKET[first][index][1])] as [Seed, Seed]) : null,
+        seeds: ko === first && !round && groups ? ([seed(BRACKET[first][index][0]), seed(BRACKET[first][index][1])] as [Seed, Seed]) : null,
       })),
     );
   }
   return out;
 }
+
+/** The matches for the places below the final, drawn or not, by round. */
+export function placementSlots(t: Tournament): Slot[] {
+  return koPlaces(koSize(t), t.placement).flatMap(({ ko, places }) => {
+    const matches = t.rounds.find((r) => r.ko === ko)?.matches ?? [];
+    return places.slice(1).flatMap((place) => {
+      const own = matches.filter((m) => m.place === place);
+      return Array.from({ length: ko / 2 }, (_, index) => ({ ko, place, index, match: own[index] ?? null, seeds: null }));
+    });
+  });
+}
+
+/** Where the two sides of a match not drawn yet will come from: the winners,
+    or the losers, of two matches of the round before. */
+export function feeders(s: Pick<Slot, "ko" | "index" | "place">): { won: boolean; ko: number; place: number; games: [number, number] } {
+  const from = s.ko * 2;
+  const place = s.place ?? 1;
+  // Places split in halves: 1–4 and 5–8 both come out of 1–8.
+  const lost = ((place - 1) / s.ko) % 2 === 1;
+  return { won: !lost, ko: from, place: lost ? place - s.ko : place, games: [s.index * 2 + 1, s.index * 2 + 2] };
+}
+
+/** Knockout matches still to be drawn. */
+export const undrawn = (t: Tournament): number => [...bracket(t).flat(), ...placementSlots(t)].filter((s) => !s.match).length;
 
 /** The pair that won the final, once it has been played. */
 export function champions(t: Tournament): Pair | null {

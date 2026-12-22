@@ -5,6 +5,8 @@ import { errorText, usePadel } from "./PadelProvider";
 import { Sheet } from "./Sheet";
 import { When, WhenFields } from "./When";
 import { VenuePicker } from "./VenuePicker";
+import { RulesSheet } from "./RulesSheet";
+import { useRuleRows } from "./Rules";
 import { FormatSheet } from "./FormatSheet";
 import { hasScores } from "../core/standings.ts";
 import { LIMITS, type Tournament } from "../core/types.ts";
@@ -12,7 +14,17 @@ import { LIMITS, type Tournament } from "../core/types.ts";
 /* Changing a tournament that already exists: its name, club, day and hour.
    Players with a link are told on their page what changed. */
 
-function EditSheet({ tournament: x, onClose, onFormat }: { tournament: Tournament; onClose: () => void; onFormat: () => void }) {
+function EditSheet({
+  tournament: x,
+  onClose,
+  onFormat,
+  onRules,
+}: {
+  tournament: Tournament;
+  onClose: () => void;
+  onFormat: () => void;
+  onRules: () => void;
+}) {
   const { t, act } = usePadel();
   const [name, setName] = useState(x.name);
   const [venue, setVenue] = useState(x.venue);
@@ -21,6 +33,7 @@ function EditSheet({ tournament: x, onClose, onFormat }: { tournament: Tournamen
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const nameId = useId();
+  const rows = useRuleRows()(x);
 
   // Sends only what was touched, so an older tournament without a date can
   // still be renamed.
@@ -85,6 +98,21 @@ function EditSheet({ tournament: x, onClose, onFormat }: { tournament: Tournamen
             </button>
           )}
         </div>
+        {x.status !== "finished" && (
+          <div className="flex items-center gap-3 rounded-2xl border border-pd-line bg-pd-card p-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-pd-ink2">{t("rules.title")}</p>
+              <p className="font-bold">{rows[0].value}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onRules}
+              className="min-h-11 shrink-0 rounded-xl border border-pd-accent/40 bg-pd-accent-soft px-4 text-sm font-semibold text-pd-accent active:brightness-95"
+            >
+              {t("rules.change")}
+            </button>
+          </div>
+        )}
         {x.invites && x.status !== "finished" && <p className="text-sm leading-snug text-pd-muted">{t("edit.note")}</p>}
         {error && (
           <p role="alert" className="rounded-xl bg-pd-danger/10 px-4 py-3 text-sm text-pd-danger">
@@ -106,7 +134,7 @@ function EditSheet({ tournament: x, onClose, onFormat }: { tournament: Tournamen
 /** The day and hour, with a button to edit the tournament. */
 export function EditableDetails({ tournament: x }: { tournament: Tournament }) {
   const { t } = usePadel();
-  const [open, setOpen] = useState<"details" | "format" | null>(null);
+  const [open, setOpen] = useState<"details" | "format" | "rules" | null>(null);
   return (
     <>
       <div className="flex items-center justify-between gap-3 text-sm">
@@ -119,7 +147,10 @@ export function EditableDetails({ tournament: x }: { tournament: Tournament }) {
           {t("edit.title")}
         </button>
       </div>
-      {open === "details" && <EditSheet tournament={x} onClose={() => setOpen(null)} onFormat={() => setOpen("format")} />}
+      {open === "details" && (
+        <EditSheet tournament={x} onClose={() => setOpen(null)} onFormat={() => setOpen("format")} onRules={() => setOpen("rules")} />
+      )}
+      {open === "rules" && <RulesSheet tournament={x} onClose={() => setOpen(null)} />}
       {open === "format" && <FormatSheet tournament={x} onClose={() => setOpen(null)} />}
     </>
   );

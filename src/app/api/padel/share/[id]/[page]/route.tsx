@@ -6,6 +6,7 @@ import { IMAGE_WIDTH, PAD, SIZE, hasDetails, paginate, type RoundBlock, type Sha
 import { translate, type Key, type Lang } from "../../../../../padel/ui/i18n.ts";
 import { venueName, type Club, type Match, type Tournament } from "../../../../../padel/core/types.ts";
 import { shortDate } from "../../../../../padel/core/when.ts";
+import { BracketDrawing } from "../../../bracketImage.tsx";
 import { groupName, roundTitle } from "../../../../../padel/ui/stage.ts";
 
 export const dynamic = "force-dynamic";
@@ -118,6 +119,7 @@ function Sheet({ tournament, page, assets, t, lang, nameOf }: SheetProps) {
 
       {page.first && hasDetails(tournament) && <Details tournament={tournament} t={t} lang={lang} />}
 
+      {page.bracket && <BracketDrawing tournament={tournament} t={t} nameOf={nameOf} />}
       {page.blocks.map((block) => (
         <Round key={block.roundN + (block.continued ? "c" : "")} block={block} t={t} nameOf={nameOf} />
       ))}
@@ -128,6 +130,7 @@ function Sheet({ tournament, page, assets, t, lang, nameOf }: SheetProps) {
 }
 
 function roundsLabel(page: SharePage, t: T): string {
+  if (page.bracket) return t("t.knockout");
   const first = page.blocks[0];
   const last = page.blocks[page.blocks.length - 1];
   // A knockout round goes by its name: "Round 9 – Final", "Semi-finals".
@@ -224,7 +227,7 @@ function Round({ block, t, nameOf }: { block: RoundBlock; t: T; nameOf: (id: str
       </div>
 
       {block.matches.map((m) => (
-        <MatchRow key={m.id} match={m} t={t} nameOf={nameOf} group={m.group !== undefined ? groupName(t, m.group) : null} />
+        <MatchRow key={m.id} match={m} t={t} nameOf={nameOf} group={m.group !== undefined ? groupName(t, m.group) : m.place ? t("place.short", { a: m.place, b: m.place + (block.ko ?? 2) - 1 }) : null} />
       ))}
 
       <div style={{ height: SIZE.roundGap }} />

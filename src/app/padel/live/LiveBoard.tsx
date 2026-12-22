@@ -26,20 +26,25 @@ import {
   changedMatches,
   leaders,
   onCourt,
+  placementSlots,
   recent,
+  undrawn,
   type Leader,
   type LiveSnapshot,
   type Seed,
   type Slot,
 } from "../core/live.ts";
 import {
+  isKnockoutFormat,
   isPairFormat,
   type Match,
   type Pair,
   type Round,
   type Tournament,
 } from "../core/types.ts";
-import { groupName, koKey, roundTitle } from "../ui/stage.ts";
+import { groupName, koKey, feederNames, matchTitle, slotTitle } from "../ui/stage.ts";
+import { useRuleRows } from "../ui/Rules";
+import { koSize } from "../core/groups.ts";
 import type { Key } from "../ui/i18n.ts";
 import { CircularGallery } from "@/components/ui/circular-gallery";
 
@@ -287,13 +292,56 @@ function Board({
     </Shed>
   );
   const groupsFmt = x.format === "groups";
-  const firstKo = (x.groups?.length ?? 0) * (x.qualifiers ?? 0);
+  const firstKo = koSize(x);
   const biggestGroup = Math.max(0, ...(x.groups ?? []).map((g) => g.length));
   const lines = groupsFmt ? 0 : standings(x).lines.length;
 
   // What goes on screen, and whether it takes one page or two.
   const pages: PageDef[] = [];
-  if (groupsFmt) {
+  if (x.format === "knockout") {
+    // One match for third fits under the final. Playing for every place is a
+    // page of its own.
+    const others = placementSlots(x);
+    const apart = others.length > 2;
+    pages.push({
+      key: "all",
+      label: t("t.knockout"),
+      body: (
+        <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
+          <Column>
+            <Bracket x={x} nameOf={nameOf} fresh={freshSet} places={!apart} />
+          </Column>
+          <Column>
+            {court}
+            {fitHighlights}
+          </Column>
+        </div>
+      ),
+    });
+    if (apart)
+      pages.push({
+        key: "places",
+        label: t("live.places"),
+        body: (
+          <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
+            <Column>
+              <section>
+                <Heading>{t("live.places")}</Heading>
+                <div className="grid grid-cols-2 gap-x-[1.4em] gap-y-[1em]">
+                  {others.map((s) => (
+                    <PlaceMatch key={`${s.ko}-${s.place}-${s.index}`} slot={s} nameOf={nameOf} fresh={freshSet} />
+                  ))}
+                </div>
+              </section>
+            </Column>
+            <Column>
+              {court}
+              {fitHighlights}
+            </Column>
+          </div>
+        ),
+      });
+  } else if (groupsFmt) {
     const groupsBlock = <GroupTables x={x} nameOf={nameOf} />;
     const bracketBlock = <Bracket x={x} nameOf={nameOf} fresh={freshSet} />;
     if ((x.groups?.length ?? 0) <= 2 && firstKo <= 4 && biggestGroup <= 6) {
@@ -353,7 +401,9 @@ function Board({
           <div className="grid h-full grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.85fr)] gap-[1.4em]">
             <Column>{table}</Column>
             <Column>{court}</Column>
-            <Column>{fitHighlights}</Column>
+            <Column>
+              {fitHighlights}
+            </Column>
           </div>
         ),
       });
@@ -365,7 +415,9 @@ function Board({
           body: (
             <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
               <Column>{table}</Column>
-              <Column>{fitHighlights}</Column>
+              <Column>
+                {fitHighlights}
+              </Column>
             </div>
           ),
         },
@@ -377,7 +429,9 @@ function Board({
               <Column>
                 <OnCourt x={x} nameOf={nameOf} fresh={freshSet} wide />
               </Column>
-              <Column>{fitHighlights}</Column>
+              <Column>
+                {fitHighlights}
+              </Column>
             </div>
           ),
         },
@@ -395,7 +449,7 @@ function Board({
         code={code}
         connected={connected}
         scored={p.scored}
-        total={p.total}
+        total={p.total + undrawn(x)}
         fit={fit}
       />
       {freshMatch && (
@@ -409,6 +463,7 @@ function Board({
       {winners && <ChampionBanner ids={winners} nameOf={nameOf} />}
       {fit ? (
         <>
+          <RulesStrip x={x} />
           <Pages pages={pages} />
           <Recent x={x} nameOf={nameOf} fit />
         </>
@@ -416,9 +471,10 @@ function Board({
         <main className="relative flex flex-col gap-8 px-4 pb-10 pt-4">
           {court}
           <Recent x={x} nameOf={nameOf} fit={false} />
-          {groupsFmt ? (
+          <RulesPanel x={x} />
+          {isKnockoutFormat(x.format) ? (
             <>
-              <GroupTables x={x} nameOf={nameOf} />
+              {groupsFmt && <GroupTables x={x} nameOf={nameOf} />}
               <Bracket x={x} nameOf={nameOf} fresh={freshSet} stacked />
             </>
           ) : (
@@ -747,7 +803,7 @@ function Toast({ m, r, nameOf }: { m: Match; r: Round; nameOf: NameOf }) {
           {m.b.map(nameOf).join(" / ")}
         </span>
         <span className="hidden shrink-0 text-[0.85em] opacity-70 sm:inline">
-          {t("t.court", { n: m.court })} · {roundTitle(t, r)}
+          {t("t.court", { n: m.court })} · {matchTitle(t, r, m)}
         </span>
       </div>
     </div>
@@ -837,6 +893,7 @@ function OnCourt({
           <li key={m.id}>
             <CourtCard
               m={m}
+              stage={now.ko && now.matches.some((y) => y.place) ? matchTitle(t, now, m) : undefined}
               nameOf={nameOf}
               fresh={fresh.has(m.id)}
               compact={compact}
@@ -881,11 +938,14 @@ function OnCourt({
 
 function CourtCard({
   m,
+  stage,
   nameOf,
   fresh,
   compact,
 }: {
   m: Match;
+  /** What it is for, when its round holds more than one kind of match. */
+  stage?: string;
   nameOf: NameOf;
   fresh: boolean;
   compact: boolean;
@@ -928,6 +988,7 @@ function CourtCard({
         <span>
           {t("t.court", { n: m.court })}
           {m.group !== undefined && <span> · {groupName(t, m.group)}</span>}
+          {stage && <span className="text-pd-ink2"> · {stage}</span>}
         </span>
         {fresh && (
           <span className="text-[var(--pd-ball)]">{t("live.new")}</span>
@@ -1138,6 +1199,48 @@ function Standings({
   );
 }
 
+/** On the TV: the rules in one band under the header, the same on every page,
+    so they never compete with the matches for room. */
+function RulesStrip({ x }: { x: Tournament }) {
+  const { t } = usePadel();
+  const rows = useRuleRows()(x);
+  return (
+    <section
+      aria-label={t("rules.title")}
+      className="relative mx-[1.8em] mt-[1em] flex shrink-0 items-center gap-[1.4em] rounded-xl border border-[var(--lv-rule)] bg-pd-card px-[1.1em] py-[0.55em]"
+    >
+      <h2 className="lv-num shrink-0 font-bold uppercase tracking-[0.1em] text-[var(--pd-ball)]">{t("rules.title")}</h2>
+      <dl className="flex min-w-0 flex-1 flex-wrap gap-x-[2.6em] gap-y-[0.2em]">
+        {rows.map((r) => (
+          <div key={r.key} className="leading-tight">
+            <dt className="text-[0.75em] text-[var(--lv-muted)]">{r.label}</dt>
+            <dd className="font-semibold">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** The same on a phone. */
+function RulesPanel({ x }: { x: Tournament }) {
+  const { t } = usePadel();
+  const rows = useRuleRows()(x);
+  return (
+    <section className="shrink-0">
+      <Heading>{t("rules.title")}</Heading>
+      <dl className="rounded-xl border border-[var(--lv-rule)] bg-pd-card px-[0.9em] py-[0.35em]">
+        {rows.map((r) => (
+          <div key={r.key} className="flex items-baseline justify-between gap-[1em] py-[0.28em] leading-snug">
+            <dt className="shrink-0 text-[0.9em] text-[var(--lv-muted)]">{r.label}</dt>
+            <dd className="text-right font-semibold">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 /* ── the bracket ───────────────────────────────────────────── */
 
 /* Champions League style: the first knockout round split down the middle, the
@@ -1148,16 +1251,21 @@ function Bracket({
   nameOf,
   fresh,
   stacked = false,
+  places = true,
 }: {
   x: Tournament;
   nameOf: NameOf;
   fresh: Set<string>;
   stacked?: boolean;
+  /** Whether to add the matches for the places below the final. */
+  places?: boolean;
 }) {
   const { t } = usePadel();
   const rounds = bracket(x);
   if (!rounds.length) return null;
   const hasSeeds = rounds[0].some((s) => s.seeds);
+  const others = places ? placementSlots(x) : [];
+  const placeMatch = (s: Slot) => <PlaceMatch key={`${s.ko}-${s.place}-${s.index}`} slot={s} nameOf={nameOf} fresh={fresh} />;
 
   if (stacked) {
     return (
@@ -1181,6 +1289,7 @@ function Bracket({
               </div>
             </div>
           ))}
+          {others.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{others.map(placeMatch)}</div>}
         </div>
         {hasSeeds && (
           <p className="mt-3 text-sm text-[var(--lv-muted)]">
@@ -1270,7 +1379,28 @@ function Bracket({
           </Fragment>
         ))}
       </div>
+      {others.length > 0 && (
+        <div
+          className={`mt-[1em] grid gap-[1em] ${others.length === 1 ? "mx-auto w-[45%]" : ""}`}
+          style={others.length > 1 ? { gridTemplateColumns: `repeat(${Math.min(others.length, 3)}, minmax(0, 1fr))` } : undefined}
+        >
+          {others.map(placeMatch)}
+        </div>
+      )}
     </section>
+  );
+}
+
+/** A match for a place below the final, under its name. */
+function PlaceMatch({ slot: s, nameOf, fresh }: { slot: Slot; nameOf: NameOf; fresh: Set<string> }) {
+  const { t } = usePadel();
+  return (
+    <div className="min-w-0">
+      <p className="lv-num mb-[0.35em] truncate text-sm font-bold uppercase tracking-[0.12em] text-[var(--lv-muted)] lg:text-[0.8em]">
+        {slotTitle(t, s.ko, s.place)}
+      </p>
+      <BracketMatch slot={s} nameOf={nameOf} fresh={!!s.match && fresh.has(s.match.id)} />
+    </div>
   );
 }
 
@@ -1346,13 +1476,15 @@ function BracketMatch({
     a = seed(slot.seeds[0]);
     b = seed(slot.seeds[1]);
   } else {
-    a = <span className="text-[var(--lv-muted)]">{t("t.tbd")}</span>;
-    b = <span className="text-[var(--lv-muted)]">{t("t.tbd")}</span>;
+    // The group places above it say so already; past that, name the match.
+    const [x, y] = feederNames(t, slot);
+    a = <span className="text-[var(--lv-muted)]">{x}</span>;
+    b = <span className="text-[var(--lv-muted)]">{y}</span>;
   }
 
   return (
     <div
-      className={`w-full overflow-hidden rounded-xl border ${big ? "text-[1.1em]" : "text-[0.95em]"} ${
+      className={`w-full shrink-0 overflow-hidden rounded-xl border ${big ? "text-[1.1em]" : "text-[0.95em]"} ${
         fresh
           ? "lv-fresh border-[var(--pd-ball)]"
           : m
@@ -1484,7 +1616,7 @@ function ResultCard({
   const total = a + b || 1;
   const margin = Math.abs(a - b);
   const stage = r.ko
-    ? t(koKey(r.ko))
+    ? matchTitle(t, r, m)
     : m.group !== undefined
       ? `${groupName(t, m.group)} · ${t("t.round", { n: r.n })}`
       : t("t.round", { n: r.n });

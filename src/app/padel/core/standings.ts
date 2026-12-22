@@ -1,4 +1,4 @@
-import { isPairFormat, type Club, type Match, type Pair, type Tournament } from "./types.ts";
+import { isKnockoutFormat, isPairFormat, type Club, type Match, type Pair, type Tournament } from "./types.ts";
 
 /* Standings for one tournament, and the club ranking built from all of them.
 
@@ -59,7 +59,7 @@ export const diff = (l: Line) => l.pointsFor - l.pointsAgainst;
 export const average = (l: Line) => (l.played ? l.pointsFor / l.played : 0);
 
 export function standings(t: Tournament, nameOf: (id: string) => string = (id) => id): Standings {
-  if (t.format === "groups") return { lines: groupsOrder(t), byAverage: false };
+  if (isKnockoutFormat(t.format)) return { lines: knockoutOrder(t), byAverage: false };
   const lines = new Map<string, Line>();
 
   if (t.format === "teams") {
@@ -148,23 +148,23 @@ export function groupTable(t: Tournament, g: number): Line[] {
   );
 }
 
-/** Final order of a groups tournament: the champion, the runner-up, then
-    whoever went out in each knockout round (semi-finalists before
-    quarter-finalists), then everyone who stayed in the groups. Pairs that went
-    out at the same stage are split by their group place and then their group
-    record. The lines carry every match, knockout included. */
-function groupsOrder(t: Tournament): Line[] {
+/** Final order of a tournament that ends in a knockout. Every knockout match
+    is for a range of places: the winner keeps the better half, the loser drops
+    to the other, so the final gives 1st and 2nd, a third-place match 3rd and
+    4th, and beaten semi-finalists who play no more share 3rd. Then come the
+    pairs that stayed in the groups. Those level are split by their group place
+    and then by their record. The lines carry every match, knockout included. */
+function knockoutOrder(t: Tournament): Line[] {
   const totals = new Map((t.teams ?? []).map((p) => [teamKey(p), emptyLine(teamKey(p), [...p])]));
-  // The fewest pairs left in a round each pair played; 99 = never left the group.
-  const reach = new Map<string, number>();
-  const reached = (k: string) => reach.get(k) ?? 99;
-  let champion: string | null = null;
+  const best = new Map<string, number>();
+  const bestOf = (k: string) => best.get(k) ?? 999;
   for (const r of t.rounds) {
     for (const m of r.matches) {
       if (r.ko) {
-        for (const side of [m.a, m.b]) reach.set(teamKey(side), Math.min(reached(teamKey(side)), r.ko));
         const w = winnerOf(m);
-        if (r.ko === 2 && w) champion = teamKey(w === "a" ? m.a : m.b);
+        const place = m.place ?? 1;
+        best.set(teamKey(m.a), w === "b" ? place + r.ko / 2 : place);
+        best.set(teamKey(m.b), w === "a" ? place + r.ko / 2 : place);
       }
       if (!isScored(m)) continue;
       const la = totals.get(teamKey(m.a));
@@ -181,15 +181,14 @@ function groupsOrder(t: Tournament): Line[] {
       groupLine.set(l.key, l);
     }),
   );
-  const gl = (k: string) => groupLine.get(k) ?? emptyLine(k, []);
+  const gl = (l: Line) => groupLine.get(l.key) ?? l;
   return [...totals.values()].sort(
     (x, y) =>
-      Number(y.key === champion) - Number(x.key === champion) ||
-      reached(x.key) - reached(y.key) ||
+      bestOf(x.key) - bestOf(y.key) ||
       (place.get(x.key) ?? 0) - (place.get(y.key) ?? 0) ||
-      gl(y.key).won - gl(x.key).won ||
-      diff(gl(y.key)) - diff(gl(x.key)) ||
-      gl(y.key).pointsFor - gl(x.key).pointsFor,
+      gl(y).won - gl(x).won ||
+      diff(gl(y)) - diff(gl(x)) ||
+      gl(y).pointsFor - gl(x).pointsFor,
   );
 }
 

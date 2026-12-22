@@ -3,10 +3,29 @@
    ranking are never stored — they are worked out from match scores every time,
    so correcting a score from three tournaments ago fixes the ranking too. */
 
-export type Format = "americano" | "mexicano" | "teams" | "groups";
+export type Format = "americano" | "mexicano" | "teams" | "groups" | "knockout";
 
 /** Formats played in fixed pairs, where a pair holds two places in the table. */
-export const isPairFormat = (f: Format) => f === "teams" || f === "groups";
+export const isPairFormat = (f: Format) => f === "teams" || f === "groups" || f === "knockout";
+/** Formats that end in a final, so some matches must have a winner. */
+export const isKnockoutFormat = (f: Format) => f === "groups" || f === "knockout";
+
+/** Who keeps playing after losing a knockout match: nobody, the two beaten
+    semi-finalists (for third place), or everyone, down to the last place. */
+export type Placement = "none" | "third" | "all";
+
+/** What was agreed about each match. See rules.ts. */
+export interface Rules {
+  play: "points" | "time" | "set" | "sets" | "free";
+  /** "time": how long a match lasts. */
+  minutes?: number;
+  /** "set": games to win it. */
+  games?: number;
+  /** What settles a level match (for "sets", what the third set is). */
+  tie?: "tiebreak" | "golden" | "draw" | "game" | "supertb" | "set";
+  /** At 40–40: one golden point, or advantages. */
+  deuce?: "golden" | "adv";
+}
 
 export type Scoring =
   /** Every match is played to a fixed number of points, split between the
@@ -52,7 +71,7 @@ export interface Invite {
 export interface Change {
   /** When it was changed (ISO). */
   at: string;
-  field: "name" | "venue" | "date" | "time" | "format";
+  field: "name" | "venue" | "date" | "time" | "format" | "rules";
   /** Missing when it had never been set. */
   from?: string;
   to: string;
@@ -69,6 +88,9 @@ export interface Match {
   scoreB: number | null;
   /** Group stage only: which group (0 = A) the match belongs to. */
   group?: number;
+  /** Knockout only, for matches between pairs already beaten: the best place
+      it can give. 3 is the match for third; the way to the final has none. */
+  place?: number;
   /** When the score was last saved (ISO). Older matches don't have it. */
   scoredAt?: string;
 }
@@ -88,9 +110,13 @@ export interface Tournament {
   name: string;
   format: Format;
   scoring: Scoring;
+  /** Older tournaments don't have them. */
+  rules?: Rules;
+  /** Knockout matches for the places below the final. Missing means none. */
+  placement?: Placement;
   courts: number;
   playerIds: string[];
-  /** Fixed pairs, for the "teams" and "groups" formats. */
+  /** Fixed pairs, for the "teams", "groups" and "knockout" formats. */
   teams?: Pair[];
   /** "groups" format: the pairs drawn into each group (0 = A). */
   groups?: Pair[][];

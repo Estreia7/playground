@@ -1,4 +1,4 @@
-import type { Tournament } from "../core/types.ts";
+import { isPairFormat, type Tournament } from "../core/types.ts";
 
 /* The draw, cut into the order it is shown in. Pure: it only rearranges what
    the server already drew, so the ceremony can never disagree with the page
@@ -47,7 +47,7 @@ export function buildReveal(t: Tournament, me: string | null): Reveal {
   if (t.groups) {
     boards = t.groups.map((g, group) => ({ kind: "group", group, slots: g.map((pair) => [...pair]) }));
   } else {
-    const fixed = t.format === "teams";
+    const fixed = isPairFormat(t.format);
     const byes = first?.byes ?? [];
     boards = (first?.matches ?? []).map((m) => ({
       kind: "court",

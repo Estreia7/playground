@@ -3,13 +3,11 @@
 import { useState } from "react";
 import { errorText, usePadel } from "./PadelProvider";
 import { Sheet } from "./Sheet";
-import { groupShapes } from "../core/groups.ts";
+import { FORMAT_FAMILIES, formatProblem } from "./formats.ts";
 import { isPairFormat, type Format, type Tournament } from "../core/types.ts";
 
 /* Another format for a tournament without results. Whatever was drawn is
    thrown away, so it says so and always asks before doing it. */
-
-const FORMATS: Format[] = ["americano", "mexicano", "teams", "groups"];
 
 export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
   const { t, act, nameOf } = usePadel();
@@ -24,8 +22,10 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
   const drawn = x.status !== "pending";
   // Somebody has confirmed, so there is something to ask again.
   const canReask = Object.values(x.invites ?? {}).some((i) => i.acceptedAt) || (drawn && !!x.invites);
-  const problem = (f: Format) =>
-    isPairFormat(f) && n % 2 === 1 ? t("new.needEven") : f === "groups" && groupShapes(n / 2).length === 0 ? t("new.needGroups") : "";
+  const problem = (f: Format) => {
+    const why = formatProblem(f, n);
+    return why ? t(why) : "";
+  };
 
   function shuffle() {
     const out = order.slice();
@@ -68,29 +68,34 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
     <Sheet title={t("format.change")} onClose={onClose} tall>
       <p className="text-sm leading-snug text-pd-muted">{t(drawn ? "format.redraw" : "format.noDraw")}</p>
 
-      <div className="mt-4 space-y-2" role="radiogroup" aria-label={t("new.format")}>
-        {FORMATS.map((f) => {
-          const now = f === x.format;
-          const why = now ? t("format.current") : problem(f);
-          const on = format === f;
-          return (
-            <button
-              key={f}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              disabled={!!why}
-              onClick={() => setFormat(f)}
-              className={`block w-full rounded-2xl border p-4 text-left disabled:bg-pd-sunken ${on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"}`}
-            >
-              <span className="flex items-baseline justify-between gap-3">
-                <span className={`font-bold ${on ? "text-pd-accent" : why ? "text-pd-muted" : ""}`}>{t(`format.${f}`)}</span>
-                {why && <span className="text-sm font-semibold text-pd-muted">{why}</span>}
-              </span>
-              <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
-            </button>
-          );
-        })}
+      <div role="radiogroup" aria-label={t("new.format")}>
+        {FORMAT_FAMILIES.map((family) => (
+          <div key={family.title} className="mt-5 space-y-2">
+            <p className="font-bold">{t(family.title)}</p>
+            {family.formats.map((f) => {
+              const now = f === x.format;
+              const why = now ? t("format.current") : problem(f);
+              const on = format === f;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={!!why}
+                  onClick={() => setFormat(f)}
+                  className={`block w-full rounded-2xl border p-4 text-left disabled:bg-pd-sunken ${on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"}`}
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className={`font-bold ${on ? "text-pd-accent" : why ? "text-pd-muted" : ""}`}>{t(`format.${f}`)}</span>
+                    {why && <span className="max-w-[55%] text-right text-sm font-semibold text-pd-muted">{why}</span>}
+                  </span>
+                  <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       {format && isPairFormat(format) && (

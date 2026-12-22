@@ -1,3 +1,4 @@
+import { bracket, placementSlots } from "../core/live.ts";
 import { venueName, type Match, type Tournament } from "../core/types.ts";
 
 /* How a tournament's fixtures are cut into images.
@@ -42,6 +43,18 @@ export const SIZE = {
   roundGap: 26,
 } as const;
 
+/** The knockout drawing: cards joined by lines, see api/padel/bracketImage. */
+export const BRACKET = { heading: 64, match: 226, gap: 34 } as const;
+
+/** Its exact height, or 0 when the tournament has no knockout. */
+export function bracketHeight(t: Tournament): number {
+  const rounds = bracket(t);
+  if (rounds.length === 0) return 0;
+  const { heading, match, gap } = BRACKET;
+  const rows = Math.ceil(placementSlots(t).length / rounds.length);
+  return heading + rounds[0].length * (match + gap) + rows * (heading + match + gap);
+}
+
 /** The tallest an image is allowed to be. */
 /** Tall enough that a full evening fits in two or three images, short enough
     that a chat still shows each one whole when it is opened. */
@@ -64,6 +77,8 @@ export interface SharePage {
   total: number;
   first: boolean;
   blocks: RoundBlock[];
+  /** The knockout drawn as a bracket, instead of a list of rounds. */
+  bracket?: boolean;
   /** Exact pixel height of the finished image. */
   height: number;
   /** The rounds this image covers, for its label: "Rounds 1–4". */
@@ -149,6 +164,26 @@ function pack(t: Tournament, cap: number): RoundBlock[][] {
 
 /** Split a tournament into the images that show its fixtures. */
 export function paginate(t: Tournament): SharePage[] {
+  const drawing = (first: boolean, number: number): SharePage => ({
+    number,
+    total: number,
+    first,
+    blocks: [],
+    bracket: true,
+    height: chrome(t, first) + bracketHeight(t),
+    fromRound: 0,
+    toRound: 0,
+  });
+  // When the bracket is the whole tournament, one drawing says it all.
+  if (t.format === "knockout" && t.rounds.length > 0) return [drawing(true, 1)];
+  const lists = paginateRounds(t);
+  // After a group stage it joins the lists as soon as it is drawn.
+  if (!t.rounds.some((r) => r.ko) || bracket(t).length < 2) return lists;
+  const total = lists.length + 1;
+  return [...lists.map((p) => ({ ...p, total })), drawing(false, total)];
+}
+
+function paginateRounds(t: Tournament): SharePage[] {
   const greedy = pack(t, MAX_HEIGHT);
   const count = greedy.length;
 
@@ -190,5 +225,5 @@ export function revision(t: Tournament): string {
       if (m.scoreA !== null && m.scoreB !== null) scored++;
     }
   }
-  return `${t.rounds.length}-${matches}-${scored}`;
+  return `${t.draws ?? 0}-${t.placement ?? "none"}-${t.rounds.length}-${matches}-${scored}`;
 }

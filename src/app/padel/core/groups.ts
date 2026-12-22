@@ -1,4 +1,4 @@
-import type { Match, Pair, Round, Tournament } from "./types.ts";
+import { isKnockoutFormat, type Match, type Pair, type Placement, type Round, type Tournament } from "./types.ts";
 import { groupTable, isScored, winnerOf } from "./standings.ts";
 import { groupStageRounds, shuffle, type Rng } from "./schedule.ts";
 
@@ -104,44 +104,94 @@ function qualified(t: Tournament): Pair[] | null {
   return bracket.flatMap(([x, y]) => [seeds[x - 1], seeds[y - 1]]);
 }
 
-function knockoutRound(entrants: Pair[], ko: number, existing: Round | undefined, courts: number, newId: () => string): Round {
+/** How many pairs the knockout starts with; 0 when there is none. */
+export const koSize = (t: Pick<Tournament, "format" | "teams" | "groups" | "qualifiers">): number =>
+  t.format === "knockout" ? (t.teams?.length ?? 0) : t.format === "groups" ? (t.groups?.length ?? 0) * (t.qualifiers ?? 0) : 0;
+
+/** Straight to the knockout works without byes for these many pairs. */
+export const KNOCKOUT_PAIRS = [4, 8];
+
+const goesOn = (placement: Placement | undefined, place: number) => placement === "all" || (placement === "third" && place === 3);
+
+/** The places at stake in each round, the way to the final first. In a round
+    of `ko`, every one of them is fought over by `ko` pairs: with everyone
+    playing on, the semi-finals sit beside two matches for places 5 to 8. */
+export function koPlaces(first: number, placement: Placement | undefined): { ko: number; places: number[] }[] {
+  const out: { ko: number; places: number[] }[] = [];
+  let places = [1];
+  for (let ko = first; ko >= 2; ko /= 2) {
+    out.push({ ko, places });
+    places = [...places, ...places.map((p) => p + ko / 2).filter((p) => goesOn(placement, p))].sort((x, y) => x - y);
+  }
+  return out;
+}
+
+/** Pairs still playing for the same places, in bracket order. */
+interface Block {
+  place: number;
+  entrants: Pair[];
+}
+
+function knockoutRound(blocks: Block[], ko: number, existing: Round | undefined, courts: number, newId: () => string): Round {
   const matches: Match[] = [];
-  for (let k = 0; k * 2 < entrants.length; k++) {
-    matches.push({
-      // Kept when the round is redrawn, so a score sheet left open still saves.
-      id: existing?.matches[k]?.id ?? newId(),
-      court: (k % Math.max(1, courts)) + 1,
-      a: entrants[k * 2],
-      b: entrants[k * 2 + 1],
-      scoreA: null,
-      scoreB: null,
-    });
+  for (const { place, entrants } of blocks) {
+    for (let k = 0; k * 2 < entrants.length; k++) {
+      const n = matches.length;
+      matches.push({
+        // Kept when the round is redrawn, so a score sheet left open still saves.
+        id: existing?.matches[n]?.id ?? newId(),
+        court: (n % Math.max(1, courts)) + 1,
+        a: entrants[k * 2],
+        b: entrants[k * 2 + 1],
+        scoreA: null,
+        scoreB: null,
+        ...(place > 1 && { place }),
+      });
+    }
   }
   return { n: 0, matches, byes: [], ko };
 }
 
+/** Where a finished round sends everyone, or null while it is being played. */
+function after(round: Round, ko: number, placement: Placement | undefined): Block[] | null {
+  const blocks = new Map<number, Pair[]>();
+  for (const m of round.matches) {
+    const w = winnerOf(m);
+    if (!w) return null;
+    const place = m.place ?? 1;
+    const send = (to: number, pair: Pair) => blocks.set(to, [...(blocks.get(to) ?? []), pair]);
+    send(place, w === "a" ? m.a : m.b);
+    if (goesOn(placement, place + ko / 2)) send(place + ko / 2, w === "a" ? m.b : m.a);
+  }
+  return [...blocks].map(([place, entrants]) => ({ place, entrants })).sort((x, y) => x.place - y.place);
+}
+
+/** The first round of a straight knockout, as drawn. */
+export function firstKnockoutRound(teams: readonly Pair[], courts: number, rng: Rng, newId: () => string): Round {
+  return { ...knockoutRound([{ place: 1, entrants: shuffle(teams, rng) }], teams.length, undefined, courts, newId), n: 1 };
+}
+
 /** Brings the knockout in line with the results: draws the rounds that can now
     be drawn, redraws those not started whose pairs have changed, and drops
-    those not started that can no longer be drawn (a group score was cleared). */
+    those not started that can no longer be drawn (a group score was cleared).
+    The first round of a straight knockout is the draw itself: it stays. */
 export function refreshBracket(t: Tournament, newId: () => string): Tournament {
-  if (t.format !== "groups") return t;
+  if (!isKnockoutFormat(t.format)) return t;
   const rounds = t.rounds.filter((r) => !r.ko);
-  let entrants = qualified(t);
-  for (let ko = (t.groups?.length ?? 0) * (t.qualifiers ?? 0); ko >= 2; ko /= 2) {
+  const first = koSize(t);
+  const start = t.format === "groups" ? qualified(t) : null;
+  let blocks: Block[] | null = start && [{ place: 1, entrants: start }];
+  for (let ko = first; ko >= 2; ko /= 2) {
     const existing = t.rounds.find((r) => r.ko === ko);
     let round: Round | null = null;
-    if (existing && existing.matches.some(isScored)) round = existing;
-    else if (entrants) round = knockoutRound(entrants, ko, existing, t.courts, newId);
+    if (existing && (existing.matches.some(isScored) || (t.format === "knockout" && ko === first))) round = existing;
+    else if (blocks) round = knockoutRound(blocks, ko, existing, t.courts, newId);
     if (!round) {
-      entrants = null;
+      blocks = null;
       continue;
     }
     rounds.push({ ...round, n: rounds.length + 1 });
-    const winners = round.matches.map((m) => {
-      const w = winnerOf(m);
-      return w ? (w === "a" ? m.a : m.b) : null;
-    });
-    entrants = winners.every(Boolean) ? (winners as Pair[]) : null;
+    blocks = after(round, ko, t.placement);
   }
   return { ...t, rounds };
 }
@@ -149,8 +199,7 @@ export function refreshBracket(t: Tournament, newId: () => string): Tournament {
 /** The first knockout round not drawn yet (8, 4 or 2 pairs left), or null
     once the final is drawn. Used to say what comes next. */
 export function nextKnockout(t: Tournament): number | null {
-  if (t.format !== "groups") return null;
-  const first = (t.groups?.length ?? 0) * (t.qualifiers ?? 0);
+  const first = koSize(t);
   for (let ko = first; ko >= 2; ko /= 2) if (!t.rounds.some((r) => r.ko === ko)) return ko;
   return null;
 }

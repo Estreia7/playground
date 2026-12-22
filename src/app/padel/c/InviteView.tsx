@@ -12,10 +12,10 @@ import { DrawReveal } from "./DrawReveal";
 import { hasSeen, markSeen, playerKey } from "./seen.ts";
 import { Avatar } from "../ui/Avatar";
 import { MyPhoto } from "./MyPhoto";
-import { groupName, roundTitle } from "../ui/stage.ts";
+import { groupName, matchTitle, roundTitle } from "../ui/stage.ts";
 import { isScored } from "../core/standings.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
-import { isPairFormat, type Match, type Round } from "../core/types.ts";
+import { isKnockoutFormat, isPairFormat, type Match, type Round } from "../core/types.ts";
 
 /* A player's invite. Before the draw: who is invited, who has said yes, and
    the button to say yes. After it: their next match, where they stand, and the
@@ -253,10 +253,11 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
                 <>
                   <Standing snap={snap} />
                   {x.status === "active" && <NextMatch snap={snap} />}
+                  <HowToPlay tournament={x} />
                   <Draw snap={snap} />
                 </>
               )}
-              {x.status !== "finished" && <HowToPlay tournament={x} />}
+              {!drawn && <HowToPlay tournament={x} />}
               <Record snap={snap} />
               <ChangeLog tournament={x} />
             </div>
@@ -289,7 +290,7 @@ function Draw({ snap }: { snap: Ok }) {
     return (
       <li key={m.id} className={`rounded-xl border px-4 py-3 ${has(m) ? "border-pd-accent/40 bg-pd-accent-soft/40" : "border-pd-line bg-pd-card"}`}>
         <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-pd-muted">
-          {showRound && <>{roundTitle(t, r)} · </>}
+          {(showRound || m.place) && <>{matchTitle(t, r, m)} · </>}
           {t("t.court", { n: m.court })}
           {m.group !== undefined && <> · {groupName(t, m.group)}</>}
         </p>
@@ -311,7 +312,7 @@ function Draw({ snap }: { snap: Ok }) {
       )}
 
       <div className="mb-6">
-        {x.format === "groups" ? (
+        {isKnockoutFormat(x.format) ? (
           <GroupsStandings tournament={x} nameOf={name} me={snap.me} />
         ) : (
           <>

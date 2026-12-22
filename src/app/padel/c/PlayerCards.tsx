@@ -4,11 +4,12 @@ import { usePadel } from "../ui/PadelProvider";
 import { Avatar } from "../ui/Avatar";
 import { Place, Section } from "../ui/parts";
 import { IconCalendar, IconPin } from "../ui/art";
-import { groupName, roundTitle } from "../ui/stage.ts";
+import { groupName, matchTitle } from "../ui/stage.ts";
 import { arrivalTime, daysBetween, leaf, longDate, today } from "../core/when.ts";
 import { average, diff, groupTable, isScored, standings } from "../core/standings.ts";
 import { shownPlace, tallyWinRate, type Result } from "../core/playerStats.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
+import { RulesBoard } from "../ui/Rules";
 import { isPairFormat, venueMap, venueName, type Tournament } from "../core/types.ts";
 import { Court } from "./Court";
 
@@ -101,7 +102,7 @@ export function NextMatch({ snap }: { snap: Ok }) {
     return (
       <Section title={t("me.next")}>
         <div className="rounded-2xl border border-pd-line bg-pd-card p-4">
-          <p className="mb-3 text-center text-lg font-bold">{[roundTitle(t, r), t("t.court", { n: m.court })].join(", ")}</p>
+          <p className="mb-3 text-center text-lg font-bold">{[matchTitle(t, r, m), t("t.court", { n: m.court })].join(", ")}</p>
           <Court us={[me, ...us.filter((id) => id !== me)]} them={them} name={name} photos={snap.photos} className="mx-auto h-80 max-w-[17rem]" />
         </div>
       </Section>
@@ -119,6 +120,8 @@ export function Standing({ snap }: { snap: Ok }) {
   const { t } = usePadel();
   const { tournament: x, me } = snap;
   const over = x.status === "finished";
+  // In a straight bracket nobody holds a place until the last match is over.
+  if (x.format === "knockout" && !over) return null;
   const group = !over && x.groups ? x.groups.findIndex((g) => g.some((p) => p.includes(me))) : -1;
   const table = group >= 0 ? { lines: groupTable(x, group), byAverage: false } : standings(x, (id) => snap.names[id] ?? "?");
   const i = table.lines.findIndex((l) => l.ids.includes(me));
@@ -171,7 +174,6 @@ export function HowToPlay({ tournament: x }: { tournament: Tournament }) {
     // For groups the count depends on the draw and the knockout still to come.
     ...(x.format !== "groups" && x.plannedRounds > 1 ? [t("me.rounds", { n: x.plannedRounds })] : []),
     x.courts === 1 ? t("me.court1") : t("me.courts", { n: x.courts }),
-    x.scoring.kind === "points" ? t("me.perGame", { n: x.scoring.total }) : t("me.freeScore"),
   ];
   return (
     <Section title={t("me.format")}>
@@ -185,6 +187,8 @@ export function HowToPlay({ tournament: x }: { tournament: Tournament }) {
             </li>
           ))}
         </ul>
+        <h3 className="mt-5 font-bold">{t("rules.title")}</h3>
+        <RulesBoard tournament={x} />
       </div>
     </Section>
   );

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { errorText, usePadel } from "../../ui/PadelProvider";
 import { LIMITS, type Match, type Round, type Tournament } from "../../core/types.ts";
-import { roundTitle } from "../../ui/stage.ts";
+import { matchTitle } from "../../ui/stage.ts";
 
 /* Entering a score, one-handed, between points.
 
@@ -12,6 +12,7 @@ import { roundTitle } from "../../ui/stage.ts";
    number for each pair — the pad moves on to the second pair by itself.
    Either side can be picked first by tapping it. */
 
+const SETS_PAD = 3; // 0–2, best of three
 const GAMES_PAD = 13; // 0–12 covers sets, tie-breaks and timed matches
 
 type Side = "a" | "b";
@@ -92,13 +93,14 @@ export function ScoreSheet({
   }
 
   const names = (s: Side) => (s === "a" ? m.a : m.b).map(nameOf).join(" · ");
-  const pad = Array.from({ length: (points ?? GAMES_PAD - 1) + 1 }, (_, i) => i);
+  const sets = x.rules?.play === "sets";
+  const pad = Array.from({ length: (points ?? (sets ? SETS_PAD : GAMES_PAD) - 1) + 1 }, (_, i) => i);
   const current = side === "a" ? a : b;
   // A knockout match has to send one pair through.
   const level = !!round.ko && a !== null && a === b;
   const ready = a !== null && b !== null && !level;
   const title = round.ko
-    ? t("score.titleKo", { court: m.court, stage: roundTitle(t, round) })
+    ? t("score.titleKo", { court: m.court, stage: matchTitle(t, round, m) })
     : t("score.title", { court: m.court, round: round.n });
 
   const sideCard = (s: Side, value: number | null) => {
@@ -152,7 +154,7 @@ export function ScoreSheet({
         </div>
 
         <p className="mb-2 mt-4 text-sm text-pd-muted">
-          {t(points !== null ? "score.pointsFor" : "score.gamesFor", { names: names(side) })}
+          {t(points !== null ? "score.pointsFor" : sets ? "score.setsFor" : "score.gamesFor", { names: names(side) })}
           {points !== null && current !== null && (
             <span className="text-pd-muted"> — {t("score.other", { n: points - current })}</span>
           )}
@@ -174,9 +176,23 @@ export function ScoreSheet({
         </div>
 
         {level && !error && (
-          <p role="status" className="mt-3 rounded-xl bg-pd-warn/10 px-4 py-3 text-pd-warn">
-            {t("err.needWinner")}
-          </p>
+          <div role="status" className="mt-3 rounded-xl bg-pd-warn/10 px-4 py-3 text-pd-warn">
+            {t(points !== null ? "score.goldenAsk" : "err.needWinner")}
+            {points !== null && (
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(["a", "b"] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => (s === "a" ? setA((a ?? 0) + 1) : setB((b ?? 0) + 1))}
+                    className="min-h-11 rounded-xl border border-pd-line-strong bg-pd-card px-3 py-2 text-sm font-semibold text-pd-ink active:bg-pd-sunken"
+                  >
+                    {names(s)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {error && (

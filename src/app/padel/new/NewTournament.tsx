@@ -9,17 +9,17 @@ import { RenameSheet } from "../ui/RenameSheet";
 import { IconPencil } from "../ui/art";
 import { koKey } from "../ui/stage.ts";
 import { groupStageRounds, maxCourts, suggestedRounds, teamRounds } from "../core/schedule.ts";
-import { defaultShape, groupShapes, groupSizes, type GroupShape } from "../core/groups.ts";
-import { LIMITS, isPairFormat, venueName, type Format, type VenueId } from "../core/types.ts";
+import { defaultShape, groupShapes, groupSizes, koPlaces, type GroupShape } from "../core/groups.ts";
+import { LIMITS, isPairFormat, venueName, type Format, type Placement, type VenueId } from "../core/types.ts";
 import { VenuePicker } from "../ui/VenuePicker";
 import { WhenFields } from "../ui/When";
 import { longDate } from "../core/when.ts";
 import type { Key } from "../ui/i18n.ts";
 import { fold } from "../core/fold.ts";
+import { FORMAT_FAMILIES, formatProblem } from "../ui/formats.ts";
+import { RulesFields, useRuleRows } from "../ui/Rules";
+import { defaultPlay, rulesFor, type Play } from "../core/rules.ts";
 import { Step } from "./Step";
-
-const POINT_PRESETS = [16, 21, 24, 32];
-const FORMATS: Format[] = ["americano", "mexicano", "teams", "groups"];
 
 const STEPS = ["format", "venue", "when", "players", "rules", "invites"] as const;
 type StepId = (typeof STEPS)[number];
@@ -45,8 +45,9 @@ export function NewTournament() {
   const [draft, setDraft] = useState("");
   const [courtsChoice, setCourts] = useState<number | null>(null);
   const [roundsChoice, setRounds] = useState<number | null>(null);
-  const [scoring, setScoring] = useState<"points" | "games">("points");
-  const [total, setTotal] = useState(24);
+  // Until the organiser touches them, the rules are the usual ones for the format.
+  const [playChoice, setPlay] = useState<Play | null>(null);
+  const [placementChoice, setPlacement] = useState<Placement | null>(null);
   const [saving, setSaving] = useState(false);
   // Set once the server has the tournament. The loader waits for both this and
   // its own minimum time before opening it.
@@ -74,6 +75,13 @@ export function NewTournament() {
   // The organiser's pick while it still fits the field, the usual one otherwise.
   const shape =
     shapes.find((s) => s.groups === shapeChoice?.groups && s.qualifiers === shapeChoice?.qualifiers) ?? (shapes.length ? defaultShape(n / 2) : null);
+  const bracketSize = format === "knockout" ? n / 2 : shape ? shape.groups * shape.qualifiers : 0;
+  // Everyone keeps playing when the finals are the tournament; after a group
+  // stage only third place is worth the extra match.
+  const placement = placementChoice ?? (format === "knockout" ? "all" : bracketSize >= 4 ? "third" : "none");
+  const play = playChoice
+    ? { ...playChoice, rules: format ? rulesFor(playChoice.rules, format) : playChoice.rules }
+    : defaultPlay(format ?? "americano");
   const courtsMax = Math.max(1, maxCourts(n, format ?? "americano"));
   // Until the organiser touches them, courts and rounds follow the field size.
   const courts = Math.min(courtsChoice ?? courtsMax, courtsMax);
@@ -143,16 +151,10 @@ export function NewTournament() {
     });
   }
 
-  const playersOk = (f: Format | null) =>
-    n >= LIMITS.minPlayers && (!f || !isPairFormat(f) || n % 2 === 0) && (f !== "groups" || groupShapes(n / 2).length > 0);
+  const playersOk = (f: Format | null) => n >= LIMITS.minPlayers && (!f || !formatProblem(f, n));
+  const problem = format && formatProblem(format, n);
   const playersNote =
-    n < LIMITS.minPlayers
-      ? t(LIMITS.minPlayers - n === 1 ? "new.needOne" : "new.needMore", { n: LIMITS.minPlayers - n })
-      : pairs && n % 2 === 1
-        ? t("new.needEven")
-        : playersOk(format)
-          ? ""
-          : t("new.needGroups");
+    n < LIMITS.minPlayers ? t(LIMITS.minPlayers - n === 1 ? "new.needOne" : "new.needMore", { n: LIMITS.minPlayers - n }) : problem ? t(problem) : "";
 
   /* The steps. The first four need a choice. The last two come filled in with
      what is usual, and count once the organiser has looked at them. */
@@ -226,7 +228,8 @@ export function NewTournament() {
       type: "createTournament",
       name,
       format,
-      scoring: scoring === "points" ? { kind: "points", total } : { kind: "games" },
+      ...play,
+      ...(bracketSize >= 4 ? { placement } : {}),
       courts,
       rounds,
       players,
@@ -262,6 +265,9 @@ export function NewTournament() {
           stage: t(`new.koPath.${(shape.groups * shape.qualifiers) as 2 | 4 | 8}`),
         });
       }
+    } else if (format === "knockout") {
+      if (playersOk(format))
+        summary = t(placement === "all" || (placement === "third" && n === 8) ? "new.koSummaryAll" : "new.koSummary", { n: Math.log2(n / 2) });
     } else if (format === "mexicano") {
       summary = t("new.mexicanoSummary");
     } else {
@@ -273,12 +279,28 @@ export function NewTournament() {
     }
   }
 
+  // By the clock, how long the evening is can be told: one slot per time the
+  // courts change hands.
+  if (summary && play.rules.play === "time" && format) {
+    const ko = (first: number) => koPlaces(first, placement).reduce((sum, r) => sum + Math.ceil((r.places.length * r.ko) / 2 / courts), 0);
+    const turns =
+      format === "knockout"
+        ? ko(n / 2)
+        : format === "groups" && shape
+          ? groupStageRounds(groupSizes(n / 2, shape.groups), courts) + ko(bracketSize)
+          : format === "teams"
+            ? teamRounds(n / 2, courts)
+            : rounds;
+    summary += " " + t("new.time", { n: turns * (play.rules.minutes ?? 0) });
+  }
+
   const todo = t("new.todo");
+  const ruleLine = useRuleRows()({ ...play, format: format ?? "americano" })[0].value;
   const rulesValue = [
     ...(format === "groups" && shape ? [t(shape.groups === 1 ? "new.oneGroupShort" : "new.groupsShort", { n: shape.groups })] : []),
     t(courts === 1 ? "new.courtOne" : "new.courtMany", { n: courts }),
     ...(pairs ? [] : [t(rounds === 1 ? "new.roundOne" : "new.roundMany", { n: rounds })]),
-    scoring === "points" ? t("new.pointsShort", { n: total }) : t("new.games"),
+    ruleLine,
   ].join(", ");
 
   const input =
@@ -312,24 +334,32 @@ export function NewTournament() {
 
           <div className="space-y-3">
             <Step title={t("new.format")} value={format ? t(`format.${format}`) : todo} {...step("format")}>
-              <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
-                {FORMATS.map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => {
-                      setFormat(f);
-                      setRounds(null);
-                      advance("format", f);
-                    }}
-                    aria-pressed={format === f}
-                    className={`block w-full rounded-2xl border p-4 text-left ${
-                      format === f ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
-                    }`}
-                  >
-                    <span className={`block text-lg font-bold ${format === f ? "text-pd-accent" : ""}`}>{t(`format.${f}`)}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
-                  </button>
+              <div className="space-y-6">
+                {FORMAT_FAMILIES.map((family) => (
+                  <section key={family.title}>
+                    <h3 className="text-lg font-bold">{t(family.title)}</h3>
+                    <p className="mb-3 text-sm text-pd-muted">{t(family.hint)}</p>
+                    <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
+                      {family.formats.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => {
+                            setFormat(f);
+                            setRounds(null);
+                            advance("format", f);
+                          }}
+                          aria-pressed={format === f}
+                          className={`block w-full rounded-2xl border p-4 text-left ${
+                            format === f ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
+                          }`}
+                        >
+                          <span className={`block text-lg font-bold ${format === f ? "text-pd-accent" : ""}`}>{t(`format.${f}`)}</span>
+                          <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
             </Step>
@@ -574,52 +604,14 @@ export function NewTournament() {
                     {summary && <p className="text-sm leading-snug text-pd-muted sm:col-span-2">{summary}</p>}
                   </div>
 
-                  <Section title={t("new.scoring")}>
-                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-pd-sunken p-1">
-                      {(["points", "games"] as const).map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => setScoring(k)}
-                          aria-pressed={scoring === k}
-                          className={`min-h-11 rounded-lg font-semibold ${scoring === k ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`}
-                        >
-                          {t(k === "points" ? "new.points" : "new.games")}
-                        </button>
-                      ))}
-                    </div>
-                    {scoring === "points" ? (
-                      <div className="mt-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {POINT_PRESETS.map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              onClick={() => setTotal(v)}
-                              aria-pressed={total === v}
-                              className={`min-h-11 min-w-14 rounded-xl border text-lg font-bold tabular-nums ${
-                                total === v ? "border-pd-accent bg-pd-ink text-pd-on-ink" : "border-pd-line-strong text-pd-ink2"
-                              }`}
-                            >
-                              {v}
-                            </button>
-                          ))}
-                          <div className="ml-auto">
-                            <Stepper
-                              label={t("new.points")}
-                              value={total}
-                              min={LIMITS.minPointsTotal}
-                              max={LIMITS.maxPointsTotal}
-                              onChange={setTotal}
-                            />
-                          </div>
-                        </div>
-                        <p className="mt-2 text-sm text-pd-muted">{t("new.pointsDesc", { n: total })}</p>
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-sm text-pd-muted">{t("new.gamesDesc")}</p>
-                    )}
-                  </Section>
+                  <RulesFields
+                    format={format ?? "americano"}
+                    play={play}
+                    onPlay={setPlay}
+                    placement={placement}
+                    onPlacement={setPlacement}
+                    bracketSize={bracketSize}
+                  />
                   {next("rules")}
                 </>
               )}

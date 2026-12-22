@@ -36,7 +36,7 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
   const { t, lang } = usePadel();
   const pages = useMemo(() => paginate(tournament), [tournament]);
   const rev = revision(tournament);
-  const hasMatches = pages.some((p) => p.blocks.length > 0);
+  const hasMatches = pages.some((p) => p.bracket || p.blocks.length > 0);
   // Mexicano rounds and the knockout are drawn as the evening goes on.
   const moreToCome =
     tournament.status === "active" && (tournament.format === "mexicano" || nextKnockout(tournament) !== null);
@@ -310,8 +310,9 @@ function ImageCard({
 }) {
   const { t } = usePadel();
   const done = status === "copied" || status === "saved";
-  const label =
-    page.fromRound === page.toRound
+  const label = page.bracket
+    ? t("share.bracket")
+    : page.fromRound === page.toRound
       ? t("share.round", { n: page.fromRound })
       : t("share.rounds", { from: page.fromRound, to: page.toRound });
 

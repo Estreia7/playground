@@ -11,8 +11,9 @@ import { hasSeen, markSeen, organiserKey } from "../../c/seen.ts";
 import { LiveSheet } from "../../live/LiveSheet";
 import { average, diff, groupTable, isScored, progress, roundComplete, standings } from "../../core/standings.ts";
 import { nextKnockout } from "../../core/groups.ts";
-import { isPairFormat, type Match, type Round, type Tournament } from "../../core/types.ts";
-import { groupName, koKey, roundTitle } from "../../ui/stage.ts";
+import { RulesFold } from "../../ui/Rules";
+import { isKnockoutFormat, type Match, type Round, type Tournament } from "../../core/types.ts";
+import { groupName, koKey, matchTitle, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
 import { PendingView } from "./PendingView";
 import { EditableDetails } from "../../ui/EditTournament";
@@ -117,9 +118,9 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
   }
 
   const champion = finished ? standings(x, nameOf).lines[0] : null;
-  const totalRounds = x.format === "mexicano" || x.format === "groups" ? Math.max(x.plannedRounds, x.rounds.length) : x.rounds.length;
+  const totalRounds = x.format === "mexicano" || isKnockoutFormat(x.format) ? Math.max(x.plannedRounds, x.rounds.length) : x.rounds.length;
   const table =
-    x.format === "groups" ? <GroupsStandings tournament={x} nameOf={nameOf} organiser /> : <StandingsTable tournament={x} nameOf={nameOf} />;
+    isKnockoutFormat(x.format) ? <GroupsStandings tournament={x} nameOf={nameOf} organiser /> : <StandingsTable tournament={x} nameOf={nameOf} />;
   const following = x.rounds.find((r) => r.n === round.n + 1);
 
   return (
@@ -223,6 +224,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
               {(wide || tab === "games") && !finished && (
                 <div className="mb-4 rounded-2xl border border-pd-line bg-pd-card px-4 py-2">
                   <EditableDetails tournament={x} />
+                  <RulesFold tournament={x} />
                   {x.invites && (
                     <button
                       type="button"
@@ -389,6 +391,7 @@ function RoundView({
                 <p className="mb-2 flex flex-wrap justify-between gap-x-3 text-xs font-semibold uppercase tracking-wider text-pd-muted">
                   <span>
                     {t("t.court", { n: m.court })}
+                    {round.ko && round.matches.some((y) => y.place) && <span className="text-pd-ink2"> · {matchTitle(t, round, m)}</span>}
                     {m.group !== undefined && <span className="text-pd-muted"> · {groupName(t, m.group)}</span>}
                   </span>
                   {!scored && <span className="normal-case tracking-normal text-pd-accent">{t("t.tapToScore")}</span>}

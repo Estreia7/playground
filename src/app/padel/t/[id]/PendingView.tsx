@@ -11,6 +11,7 @@ import { EditableDetails } from "../../ui/EditTournament";
 import { arrivalTime, longDate } from "../../core/when.ts";
 import { PosterSheet } from "../../share/PosterSheet";
 import { PlayerSheet } from "../../players/PlayersView";
+import { RulesFold } from "../../ui/Rules";
 import { isPairFormat, venueName, type Player, type Tournament } from "../../core/types.ts";
 
 /* A tournament waiting for its players. Each one has a personal link; the
@@ -188,6 +189,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             )}
             <div className="mt-1">
               <EditableDetails tournament={x} />
+              <RulesFold tournament={x} />
             </div>
             <p className="mt-4 text-4xl font-bold tabular-nums tracking-tight">
               {confirmed}
