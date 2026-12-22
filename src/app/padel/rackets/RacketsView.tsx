@@ -57,6 +57,7 @@ export function RacketsView() {
   const [season, setSeason] = useState(() => new Date().getFullYear());
   const [shape, setShape] = useState<Shape | null>(null);
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("rating");
   const [loaded, setLoaded] = useState<Record<number, SeasonResponse>>({});
   const [failed, setFailed] = useState<number | null>(null);
@@ -99,9 +100,9 @@ export function RacketsView() {
   useEffect(() => {
     setShown(PAGE);
     setOpen(null);
-  }, [season, shape, maxPrice, sort]);
+  }, [season, query, shape, maxPrice, sort]);
 
-  const list = useMemo(() => (current ? arrange(current.rackets, { shape, maxPrice, sort }) : []), [current, shape, maxPrice, sort]);
+  const list = useMemo(() => (current ? arrange(current.rackets, { query, shape, maxPrice, sort }) : []), [current, query, shape, maxPrice, sort]);
 
   function togglePick(r: RacketWithHistory) {
     setPicked((prev) =>
@@ -121,6 +122,17 @@ export function RacketsView() {
         <div className="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-10">
           <div className="lg:sticky lg:top-24">
             <p className="mb-4 text-sm leading-snug text-pd-muted">{t("rk.intro")}</p>
+
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("rk.search")}
+              aria-label={t("rk.search")}
+              autoComplete="off"
+              enterKeyHint="search"
+              className="mb-4 min-h-12 w-full rounded-xl border border-pd-line bg-pd-card px-4 text-base text-pd-ink placeholder:text-pd-muted focus:border-pd-accent focus:outline-none"
+            />
 
             <div
               role="radiogroup"
@@ -235,7 +247,9 @@ export function RacketsView() {
                   </p>
                 )}
                 {list.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-pd-line px-4 py-8 text-center text-pd-muted">{t("rk.none")}</p>
+                  <p className="rounded-2xl border border-dashed border-pd-line px-4 py-8 text-center text-pd-muted">
+                    {query.trim() ? t("rk.noneNamed", { q: query.trim(), year: season }) : t("rk.none")}
+                  </p>
                 ) : (
                   <ol className="space-y-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
                     {list.slice(0, shown).map((r, i) => (

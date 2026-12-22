@@ -1,5 +1,6 @@
 "use client";
 
+import { fold } from "../core/fold.ts";
 import { useEffect, useId, useMemo, useState } from "react";
 import { errorText, usePadel } from "../ui/PadelProvider";
 import { BottomNav, Loading, Page, TopBar } from "../ui/parts";
@@ -13,9 +14,6 @@ import { LIMITS, type Player } from "../core/types.ts";
 /* Everyone who has played, with the phone and email the invites go to.
    Contacts are optional: a player without them can still be invited by
    copying their link. */
-
-const fold = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function PlayersView() {
   const { club, t, signOut } = usePadel();

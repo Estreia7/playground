@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Page, Section, TopBar } from "../../ui/parts";
-import { IconChat, IconCheck, IconClock, IconCopy, IconMail, IconPin } from "../../ui/art";
+import { IconChat, IconCheck, IconClock, IconCopy, IconImage, IconMail, IconPin } from "../../ui/art";
 import { inviteUrl, mailLink, whatsappLink } from "../../ui/contact";
 import { Avatar } from "../../ui/Avatar";
 import { EditableDetails } from "../../ui/EditTournament";
 import { arrivalTime, longDate } from "../../core/when.ts";
+import { PosterSheet } from "../../share/PosterSheet";
 import { PlayerSheet } from "../../players/PlayersView";
 import { isPairFormat, venueName, type Player, type Tournament } from "../../core/types.ts";
 
@@ -24,6 +25,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
+  const [poster, setPoster] = useState(false);
   const [editing, setEditing] = useState<Player | null>(null);
 
   // Arriving from the long "new tournament" form can leave the page part-way down.
@@ -227,6 +229,14 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             <div className="space-y-2">
               <button
                 type="button"
+                onClick={() => setPoster(true)}
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-pd-accent text-lg font-bold text-white active:brightness-95"
+              >
+                <IconImage size={22} />
+                {t("poster.open")}
+              </button>
+              <button
+                type="button"
                 disabled={busy}
                 onClick={() => {
                   const left = total - confirmed;
@@ -252,6 +262,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
           </div>
         </div>
       </Page>
+      {poster && <PosterSheet tournament={x} onClose={() => setPoster(false)} />}
       {editing && <PlayerSheet player={editing} onClose={() => setEditing(null)} />}
     </>
   );

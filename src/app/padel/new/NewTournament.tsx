@@ -15,6 +15,7 @@ import { VenuePicker } from "../ui/VenuePicker";
 import { WhenFields } from "../ui/When";
 import { longDate } from "../core/when.ts";
 import type { Key } from "../ui/i18n.ts";
+import { fold } from "../core/fold.ts";
 import { Step } from "./Step";
 
 const POINT_PRESETS = [16, 21, 24, 32];
@@ -34,15 +35,6 @@ const STEP_TITLE: Record<StepId, Key> = {
 const STEP_MS = 280;
 
 const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
-/** Lower case, accents and extra spaces gone: what a search compares. */
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-
 export function NewTournament() {
   const { club, t, act, lang } = usePadel();
   const router = useRouter();

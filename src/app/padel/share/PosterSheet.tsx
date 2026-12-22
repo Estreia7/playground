@@ -1,0 +1,142 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePadel } from "../ui/PadelProvider";
+import { Sheet } from "../ui/Sheet";
+import { IconCopy, IconDownload, IconShare } from "../ui/art";
+import { longDate } from "../core/when.ts";
+import { venueName, type Tournament } from "../core/types.ts";
+
+/* The poster of who has confirmed, ready to copy into the group chat, and the
+   same list as plain text. The picture is fetched when the sheet opens, and
+   again if someone confirms meanwhile, so a tap on "Copy" is instant. */
+
+export function PosterSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
+  const { t, lang, nameOf } = usePadel();
+  const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const said = x.playerIds.map((id) => ({ id, yes: !!x.invites?.[id]?.acceptedAt }));
+  const yes = said.filter((p) => p.yes).length;
+  // Anything the poster shows; a change fetches it again.
+  const version = JSON.stringify([x.name, x.date, x.time, x.venue, said]);
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    let url = "";
+    setFailed(false);
+    fetch(`/api/padel/poster/${x.id}?lang=${lang}`, { cache: "no-store", signal: ctl.signal })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => {
+        if (ctl.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setImage({ url, blob });
+      })
+      .catch(() => !ctl.signal.aborted && setFailed(true));
+    return () => {
+      ctl.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [x.id, lang, version]);
+
+  const file = image && new File([image.blob], "padel-confirmados.png", { type: "image/png" });
+  const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+
+  function save() {
+    if (!image) return;
+    const a = document.createElement("a");
+    a.href = image.url;
+    a.download = "padel-confirmados.png";
+    a.click();
+  }
+
+  async function copy() {
+    if (!image) return;
+    try {
+      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+        save();
+        setNotice(t("share.saved"));
+        return;
+      }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": image.blob })]);
+      setNotice(t("share.copied"));
+    } catch {
+      setNotice(t("share.failed"));
+    }
+  }
+
+  async function copyText() {
+    const when = [x.date && longDate(x.date, lang), x.time, venueName(x.venue)].filter(Boolean).join(", ");
+    const lines = [...said].sort((a, b) => Number(b.yes) - Number(a.yes)).map((p) => `${p.yes ? "✅" : "⏳"} ${nameOf(p.id)}`);
+    const text = [
+      `*${x.name}*`,
+      when,
+      "",
+      `${t("poster.count", { n: yes, total: said.length })} ${t(yes === 1 ? "poster.countLabelOne" : "poster.countLabel")}:`,
+      ...lines,
+    ];
+    try {
+      await navigator.clipboard.writeText(text.filter((l, i) => l || i === 2).join("\n"));
+      setNotice(t("poster.textCopied"));
+    } catch {
+      setNotice(t("err.server"));
+    }
+  }
+
+  async function share() {
+    if (!file) return;
+    try {
+      await navigator.share({ files: [file], title: x.name });
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") setNotice(t("share.failed"));
+    }
+  }
+
+  const secondary =
+    "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-pd-line bg-pd-card px-3 text-sm font-semibold text-pd-ink active:bg-pd-sunken disabled:opacity-50";
+  return (
+    <Sheet title={t("poster.title")} onClose={onClose} tall>
+      <p className="text-sm leading-snug text-pd-muted">{t("poster.hint")}</p>
+      <div className="my-4 flex h-[min(52dvh,32rem)] items-center justify-center rounded-2xl bg-pd-sunken p-3">
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a blob, already fetched
+          <img
+            src={image.url}
+            alt={t("poster.alt", { n: yes, total: said.length })}
+            className="max-h-full max-w-full rounded-lg shadow-[0_12px_28px_-14px_rgba(22,24,29,0.5)]"
+          />
+        ) : (
+          <p className="text-sm text-pd-muted">{failed ? t("error.load") : t("loading")}</p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={copy}
+        disabled={!image}
+        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-50"
+      >
+        <IconCopy size={20} />
+        {t("share.copy")}
+      </button>
+      <div className="mt-2 flex gap-2">
+        {canShare && (
+          <button type="button" onClick={share} className={secondary}>
+            <IconShare size={17} />
+            {t("share.shareOne")}
+          </button>
+        )}
+        <button type="button" onClick={save} disabled={!image} className={secondary}>
+          <IconDownload size={17} />
+          {t("share.save")}
+        </button>
+        <button type="button" onClick={copyText} className={secondary}>
+          {t("poster.copyText")}
+        </button>
+      </div>
+      <p role="status" className="mt-3 min-h-5 text-center text-sm font-semibold text-pd-accent">
+        {notice}
+      </p>
+    </Sheet>
+  );
+}

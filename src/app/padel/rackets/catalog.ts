@@ -12,6 +12,8 @@
    unknown, and weight can be an empty array. Everything below turns those into
    numbers or nulls once, here. */
 
+import { fold } from "../core/fold.ts";
+
 export const PADELFUL = "https://www.padelful.com";
 
 export type Shape = "round" | "tear" | "diamond";
@@ -161,6 +163,8 @@ export function value(r: Racket): number {
 }
 
 export interface Filter {
+  /** Part of the brand or the model. */
+  query?: string;
   shape?: Shape | null;
   maxPrice?: number | null;
   sort?: Sort;
@@ -168,8 +172,11 @@ export interface Filter {
 
 export function arrange<T extends Racket>(rackets: readonly T[], f: Filter): T[] {
   const sort = f.sort ?? "rating";
+  // Every word typed has to be in the brand or the model, in any order.
+  const words = fold(f.query ?? "").split(" ").filter(Boolean);
   const out = rackets.filter(
     (r) =>
+      (words.length === 0 || words.every((w) => fold(`${r.brand} ${r.name}`).includes(w))) &&
       (!f.shape || r.shape === f.shape) &&
       (!f.maxPrice || (r.price !== null && r.price <= f.maxPrice)) &&
       (sort === "rating" || r.price !== null),

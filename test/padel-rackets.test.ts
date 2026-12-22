@@ -117,3 +117,13 @@ test("pool runs everything, never more than its limit at once", async () => {
   assert.deepEqual(out, [2, 4, 6, 8, 10, 12, 14]);
   assert.ok(peak <= 3);
 });
+
+test("a search finds rackets by any part of the brand or the model, accents aside", () => {
+  const list = [racket({ slug: "s1", brand: "Bullpadel", name: "Vertex 05 Hybrid" }), racket({ slug: "s2", brand: "Nox", name: "AT10 Genius Édition" })];
+  const find = (query: string) => arrange(list, { query }).map((r) => r.slug);
+  assert.deepEqual(find("vertex"), ["s1"]);
+  assert.deepEqual(find("hybrid bullp"), ["s1"], "words in any order");
+  assert.deepEqual(find("  EDITION "), ["s2"]);
+  assert.deepEqual(find("nox vertex"), []);
+  assert.equal(find(" ").length, 2);
+});
