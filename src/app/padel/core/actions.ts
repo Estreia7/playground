@@ -199,7 +199,9 @@ export function apply(club: Club, action: Action, env: Env): Result {
     case "setConfirmed": {
       const t = club.tournaments.find((x) => x.id === action.tournamentId);
       if (!t) return fail("notFound");
-      if (t.status !== "pending" || !t.invites) return fail("notPending");
+      // Still open after a draw that didn't wait for everyone.
+      if (t.status === "finished") return fail("finished");
+      if (!t.invites) return fail("notPending");
       const inv = t.invites[action.playerId];
       if (!inv || typeof action.on !== "boolean") return fail(inv ? "badRequest" : "notFound");
       const next: Invite = action.on ? { ...inv, acceptedAt: inv.acceptedAt ?? env.now() } : { token: inv.token };
@@ -491,8 +493,9 @@ function acceptInvite(club: Club, token: string, env: Env): Result {
   if (!found) return fail("notFound");
   const { t, playerId } = found;
   const inv = t.invites![playerId];
-  // Saying yes twice keeps the first time; after the draw it changes nothing.
-  if (inv.acceptedAt || t.status !== "pending") return { ok: true, club, id: t.id };
+  // Saying yes twice keeps the first time. After a draw that didn't wait it
+  // still tells the organiser who is coming; once it is over, it tells nothing.
+  if (inv.acceptedAt || t.status === "finished") return { ok: true, club, id: t.id };
   return settle(club, { ...t, invites: { ...t.invites, [playerId]: { ...inv, acceptedAt: env.now() } } }, env);
 }
 

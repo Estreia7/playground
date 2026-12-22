@@ -171,7 +171,8 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
             </div>
             <Ticket tournament={x} token={token} />
 
-            {!drawn &&
+            {x.status !== "finished" &&
+              (!drawn || !mine) &&
               (mine ? (
                 <p className="mt-5 flex items-center gap-2 rounded-2xl bg-pd-good/10 px-4 py-3 font-semibold text-pd-good">
                   <IconCheck size={20} />

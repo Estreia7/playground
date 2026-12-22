@@ -282,3 +282,18 @@ test("the format stays once there is a score, and bad requests are refused", () 
   const five = drawnClub({ players: EIGHT.slice(0, 5), courts: 1 });
   assert.deepEqual(go(five, { tournamentId: five.tournaments[0].id }), { ok: false, error: "oddTeams" });
 });
+
+test("after a draw that didn't wait, players can still confirm and nothing is redrawn", () => {
+  let club = create();
+  const id = club.tournaments[0].id;
+  club = run(club, { type: "drawNow", tournamentId: id });
+  const t = club.tournaments[0];
+  const [p, q, r, s] = t.playerIds;
+  club = run(club, { type: "acceptInvite", token: t.invites![p].token });
+  for (const playerId of [q, r, s]) club = run(club, { type: "setConfirmed", tournamentId: id, playerId, on: true });
+  const x = club.tournaments[0];
+  assert.ok(x.playerIds.every((y) => x.invites![y].acceptedAt));
+  assert.deepEqual([x.rounds, x.draws], [t.rounds, 1]);
+  club = run(club, { type: "finish", tournamentId: id });
+  assert.deepEqual(apply(club, { type: "setConfirmed", tournamentId: id, playerId: q, on: false }, e), { ok: false, error: "finished" });
+});

@@ -15,6 +15,7 @@ import { RulesFold } from "../../ui/Rules";
 import { isKnockoutFormat, type Match, type Round, type Tournament } from "../../core/types.ts";
 import { groupName, koKey, matchTitle, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
+import { Confirmations } from "./Confirmations";
 import { PendingView } from "./PendingView";
 import { EditableDetails } from "../../ui/EditTournament";
 import { GroupsStandings, StandingsTable } from "../../ui/StandingsTables";
@@ -236,6 +237,8 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
                   )}
                 </div>
               )}
+
+              {(wide || tab === "games") && !finished && x.invites && <Confirmations tournament={x} />}
 
               {wide || tab === "games" ? <RoundView tournament={x} round={round} totalRounds={totalRounds} onEdit={setEditing} /> : table}
 
