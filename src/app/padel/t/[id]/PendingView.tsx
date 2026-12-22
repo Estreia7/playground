@@ -7,6 +7,7 @@ import { Page, Section, TopBar } from "../../ui/parts";
 import { IconImage, IconPin } from "../../ui/art";
 import { EditableDetails } from "../../ui/EditTournament";
 import { InviteList } from "./InviteList";
+import { ReplaceSheet } from "./ReplaceSheet";
 import { PosterSheet } from "../../share/PosterSheet";
 import { PlayerSheet } from "../../players/PlayersView";
 import { RulesFold } from "../../ui/Rules";
@@ -24,6 +25,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [poster, setPoster] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
 
   // Arriving from the long "new tournament" form can leave the page part-way down.
@@ -86,7 +88,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
 
           <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:-mb-6">
             <Section title={t("invite.send")} aside={t("invite.sendHint")}>
-              <InviteList tournament={x} onEdit={setEditing} />
+              <InviteList tournament={x} onEdit={setEditing} onReplace={setReplacing} />
             </Section>
           </div>
 
@@ -134,6 +136,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
         </div>
       </Page>
       {poster && <PosterSheet tournament={x} onClose={() => setPoster(false)} />}
+      {replacing && <ReplaceSheet tournament={x} playerId={replacing} onClose={() => setReplacing(null)} />}
       {editing && <PlayerSheet player={editing} onClose={() => setEditing(null)} />}
     </>
   );

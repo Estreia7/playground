@@ -67,11 +67,12 @@ export interface Invite {
 }
 
 /** Something the organiser changed after the invites existed, so the players'
-    pages can point it out. Values as stored: a venue id, a day, an hour. */
+    pages can point it out. Values as stored: a venue id, a day, an hour.
+    For a player replaced, the two names, since who left is no longer in it. */
 export interface Change {
   /** When it was changed (ISO). */
   at: string;
-  field: "name" | "venue" | "date" | "time" | "format" | "rules";
+  field: "name" | "venue" | "date" | "time" | "format" | "rules" | "player";
   /** Missing when it had never been set. */
   from?: string;
   to: string;

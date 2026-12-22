@@ -72,6 +72,12 @@ export type Action =
   /** Another format, before any score. `order` is the same players in the
       order that makes the pairs. With `reconfirm` everyone is asked again. */
   | { type: "changeFormat"; tournamentId: string; format: Format; order?: string[]; reconfirm?: boolean }
+  /** Throws the draw away and goes back to waiting for the players. */
+  | { type: "undoDraw"; tournamentId: string }
+  /** Someone drops out and `name` comes in, before any score. For a tournament
+      already drawn, `then` says what happens to the draw: made again now, made
+      again once the newcomer confirms, or kept, with them in the same place. */
+  | { type: "replacePlayer"; tournamentId: string; playerId: string; name: string; then?: "redraw" | "wait" | "keep" }
   /** What was agreed about the matches. Once there are scores, only what
       doesn't touch them. */
   | { type: "setRules"; tournamentId: string; scoring: Scoring; rules: Rules; placement?: Placement };
@@ -101,6 +107,7 @@ export type ErrorCode =
   | "notPending"
   | "hasScores"
   | "rulesLocked"
+  | "drawLocked"
   | "badKnockout"
   | "badRules"
   | "pending";
@@ -211,6 +218,16 @@ export function apply(club: Club, action: Action, env: Env): Result {
       return editTournament(club, action, env);
     case "changeFormat":
       return changeFormat(club, action, env);
+    case "undoDraw": {
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t) return fail("notFound");
+      if (t.status === "finished") return fail("finished");
+      if (hasScores(t)) return fail("drawLocked");
+      if (t.status === "pending" || !t.invites) return fail("badRequest");
+      return { ok: true, club: replace(club, undrawn(t)), id: t.id };
+    }
+    case "replacePlayer":
+      return replacePlayer(club, action, env);
     case "setRules":
       return setRules(club, action, env);
     case "drawNow": {
@@ -439,6 +456,67 @@ function setRules(club: Club, a: Extract<Action, { type: "setRules" }>, env: Env
   return { ok: true, club: replace(club, refreshBracket(next, env.newId)), id: t.id };
 }
 
+/** The tournament as it was before its draw. */
+function undrawn(t: Tournament): Tournament {
+  const { groups, ...rest } = t;
+  return { ...rest, status: "pending", rounds: [], ...(groups && { groupCount: t.groupCount ?? groups.length }) };
+}
+
+function replacePlayer(club: Club, a: Extract<Action, { type: "replacePlayer" }>, env: Env): Result {
+  const t = club.tournaments.find((x) => x.id === a.tournamentId);
+  if (!t || !t.playerIds.includes(a.playerId)) return fail("notFound");
+  if (t.status === "finished") return fail("finished");
+  if (hasScores(t)) return fail("drawLocked");
+  const name = cleanName(a.name);
+  if (!name) return fail("badName");
+  const drawn = t.status === "active";
+  const then = a.then ?? "redraw";
+  if (!["redraw", "wait", "keep"].includes(then) || (drawn && then === "wait" && !t.invites)) return fail("badRequest");
+
+  const known = club.players.find((p) => sameName(p.name, name));
+  if (known && t.playerIds.includes(known.id)) return fail("duplicatePlayer");
+  const into: Player = known ?? { id: env.newId(), name, createdAt: env.now() };
+  const players = known ? club.players : [...club.players, into];
+
+  let next = swapPlayer(t, a.playerId, into.id);
+  if (t.invites) {
+    // Their own link: the one who left can no longer answer with the old one.
+    const taken = new Set(club.tournaments.flatMap((x) => Object.values(x.invites ?? {}).map((v) => v.token)));
+    let token = newToken(env);
+    while (taken.has(token)) token = newToken(env);
+    const from = club.players.find((p) => p.id === a.playerId)?.name;
+    const change: Change = { at: env.now(), field: "player", ...(from && { from }), to: into.name };
+    next = {
+      ...next,
+      invites: { ...next.invites, [into.id]: { token } },
+      changes: [...(t.changes ?? []), change].slice(-MAX_CHANGES),
+    };
+  }
+  if (drawn && then !== "keep") {
+    next = undrawn(next);
+    if (then === "redraw") next = draw(next, env);
+  }
+  return { ok: true, club: replace({ ...club, players }, next), id: t.id };
+}
+
+/** The same tournament with one person in another's place, everywhere. */
+function swapPlayer(t: Tournament, fromId: string, intoId: string): Tournament {
+  const swap = (id: string) => (id === fromId ? intoId : id);
+  const pair = (p: Pair): Pair => [swap(p[0]), swap(p[1])];
+  return {
+    ...t,
+    invites: t.invites && Object.fromEntries(Object.entries(t.invites).map(([id, v]) => [swap(id), v])),
+    playerIds: t.playerIds.map(swap),
+    teams: t.teams?.map(pair),
+    groups: t.groups?.map((g) => g.map(pair)),
+    rounds: t.rounds.map((r) => ({
+      ...r,
+      byes: r.byes.map(swap),
+      matches: r.matches.map((m) => ({ ...m, a: pair(m.a), b: pair(m.b) })),
+    })),
+  };
+}
+
 /** Makes the schedule and starts the tournament. */
 function draw(t: Tournament, env: Env): Tournament {
   const out: Tournament = { ...t, status: "active", rounds: [], draws: (t.draws ?? 0) + 1 };
@@ -615,24 +693,7 @@ function mergePlayers(club: Club, fromId: string, intoId: string): Result {
   if (club.tournaments.some((t) => t.playerIds.includes(fromId) && t.playerIds.includes(intoId))) {
     return fail("sameTournament");
   }
-  const swap = (id: string) => (id === fromId ? intoId : id);
-  const pair = (p: Pair): Pair => [swap(p[0]), swap(p[1])];
-  const tournaments = club.tournaments.map((t) =>
-    !t.playerIds.includes(fromId)
-      ? t
-      : {
-          ...t,
-          invites: t.invites && Object.fromEntries(Object.entries(t.invites).map(([id, v]) => [swap(id), v])),
-          playerIds: t.playerIds.map(swap),
-          teams: t.teams?.map(pair),
-          groups: t.groups?.map((g) => g.map(pair)),
-          rounds: t.rounds.map((r) => ({
-            ...r,
-            byes: r.byes.map(swap),
-            matches: r.matches.map((m) => ({ ...m, a: pair(m.a), b: pair(m.b) })),
-          })),
-        },
-  );
+  const tournaments = club.tournaments.map((t) => (t.playerIds.includes(fromId) ? swapPlayer(t, fromId, intoId) : t));
   // The one kept takes over any contact it was missing.
   const from = club.players.find((p) => p.id === fromId)!;
   const players = club.players

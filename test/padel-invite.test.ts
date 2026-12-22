@@ -297,3 +297,56 @@ test("after a draw that didn't wait, players can still confirm and nothing is re
   club = run(club, { type: "finish", tournamentId: id });
   assert.deepEqual(apply(club, { type: "setConfirmed", tournamentId: id, playerId: q, on: false }, e), { ok: false, error: "finished" });
 });
+
+/* ── someone drops out ───────────────────────────────────────── */
+
+const everywhere = (t: Club["tournaments"][0]) => JSON.stringify([t.playerIds, t.teams, t.groups, t.rounds, Object.keys(t.invites ?? {})]);
+
+test("replacing a player redraws, waits or keeps the draw, in every format", () => {
+  for (const format of ["americano", "mexicano", "teams", "groups", "knockout"] as const)
+    for (const then of ["redraw", "wait", "keep"] as const) {
+      let club = drawnClub({ format, ...(format === "groups" && { groups: 1, qualifiers: 2 }) });
+      const t = club.tournaments[0];
+      const out = t.playerIds[2];
+      for (const playerId of t.playerIds) club = run(club, { type: "setConfirmed", tournamentId: t.id, playerId, on: true });
+      club = run(club, { type: "replacePlayer", tournamentId: t.id, playerId: out, name: "Nova Pessoa", then });
+      const x = club.tournaments[0];
+      const into = club.players.find((p) => p.name === "Nova Pessoa")!.id;
+      assert.ok(!everywhere(x).includes(`"${out}"`));
+      assert.equal(x.playerIds[2], into);
+      assert.equal(x.invites![into].acceptedAt, undefined);
+      assert.notEqual(x.invites![into].token, t.invites![out].token);
+      assert.deepEqual([x.changes!.at(-1)!.from, x.changes!.at(-1)!.to], ["Rui", "Nova Pessoa"]);
+      assert.equal(x.status, then === "wait" ? "pending" : "active");
+      assert.equal(x.draws, then === "redraw" ? 2 : 1);
+      if (then === "keep") assert.deepEqual(x.rounds.map((r) => r.matches.map((m) => m.id)), t.rounds.map((r) => r.matches.map((m) => m.id)));
+      if (then === "wait") {
+        assert.equal(x.rounds.length, 0);
+        // The newcomer was the only one missing: their yes makes the new draw.
+        const again = run(club, { type: "acceptInvite", token: x.invites![into].token }).tournaments[0];
+        assert.deepEqual([again.status, again.draws, again.groups?.length], ["active", 2, format === "groups" ? 1 : undefined]);
+      }
+    }
+});
+
+test("going back to the confirmations keeps them; results lock both ways", () => {
+  let club = drawnClub();
+  const id = club.tournaments[0].id;
+  const [p] = club.tournaments[0].playerIds;
+  club = run(club, { type: "setConfirmed", tournamentId: id, playerId: p, on: true });
+  const back = run(club, { type: "undoDraw", tournamentId: id });
+  assert.deepEqual([back.tournaments[0].status, back.tournaments[0].rounds.length], ["pending", 0]);
+  assert.ok(back.tournaments[0].invites![p].acceptedAt);
+  assert.equal(run(back, { type: "drawNow", tournamentId: id }).tournaments[0].draws, 2);
+  assert.deepEqual(apply(club, { type: "replacePlayer", tournamentId: id, playerId: p, name: "Bia" }, e), { ok: false, error: "duplicatePlayer" });
+
+  const scored = structuredClone(club);
+  Object.assign(scored.tournaments[0].rounds[0].matches[0], { scoreA: 14, scoreB: 10 });
+  assert.deepEqual(apply(scored, { type: "undoDraw", tournamentId: id }, e), { ok: false, error: "drawLocked" });
+  assert.deepEqual(apply(scored, { type: "replacePlayer", tournamentId: id, playerId: p, name: "Novo" }, e), { ok: false, error: "drawLocked" });
+});
+
+test("two players replaced are two pieces of news", () => {
+  const c = (at: string, from: string, to: string) => ({ at, field: "player" as const, from, to });
+  assert.equal(netChanges([c("1", "Ana", "Eva"), c("2", "Rui", "Gil")]).length, 2);
+});

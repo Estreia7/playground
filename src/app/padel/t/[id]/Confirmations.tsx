@@ -7,6 +7,8 @@ import { Sheet } from "../../ui/Sheet";
 import { PosterSheet } from "../../share/PosterSheet";
 import { PlayerSheet } from "../../players/PlayersView";
 import { InviteList } from "./InviteList";
+import { ReplaceSheet } from "./ReplaceSheet";
+import { hasScores } from "../../core/standings.ts";
 import type { Player, Tournament } from "../../core/types.ts";
 
 /* A draw made without waiting for everyone doesn't end the asking: who is
@@ -16,6 +18,7 @@ export function Confirmations({ tournament: x }: { tournament: Tournament }) {
   const { t, nameOf } = usePadel();
   const [open, setOpen] = useState<"list" | "poster" | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const total = x.playerIds.length;
   const missing = x.playerIds.filter((id) => !x.invites?.[id]?.acceptedAt);
   const button = "flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 font-semibold";
@@ -43,14 +46,15 @@ export function Confirmations({ tournament: x }: { tournament: Tournament }) {
           {t("invite.openList")}
         </button>
       </div>
-      {open === "list" && !editing && (
+      {open === "list" && !editing && !replacing && (
         <Sheet title={t("invite.title")} onClose={() => setOpen(null)} tall>
           <div className="mt-3">
-            <InviteList tournament={x} onEdit={setEditing} />
+            <InviteList tournament={x} onEdit={setEditing} onReplace={hasScores(x) ? undefined : setReplacing} />
           </div>
         </Sheet>
       )}
       {open === "poster" && <PosterSheet tournament={x} onClose={() => setOpen(null)} />}
+      {replacing && <ReplaceSheet tournament={x} playerId={replacing} onClose={() => setReplacing(null)} />}
       {editing && <PlayerSheet player={editing} onClose={() => setEditing(null)} />}
     </section>
   );

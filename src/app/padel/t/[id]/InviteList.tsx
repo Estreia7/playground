@@ -11,7 +11,16 @@ import { isPairFormat, venueName, type Player, type Tournament } from "../../cor
 /* Everyone invited: who has confirmed, and the ways to reach who hasn't. The
    same list before the draw and after it. */
 
-export function InviteList({ tournament: x, onEdit }: { tournament: Tournament; onEdit: (p: Player) => void }) {
+export function InviteList({
+  tournament: x,
+  onEdit,
+  onReplace,
+}: {
+  tournament: Tournament;
+  onEdit: (p: Player) => void;
+  /** Left out once there are results. */
+  onReplace?: (playerId: string) => void;
+}) {
   const { club, t, act, lang } = usePadel();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -103,7 +112,7 @@ export function InviteList({ tournament: x, onEdit }: { tournament: Tournament; 
             {yes ? t("invite.unmark") : t("invite.mark")}
           </button>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 pl-12">
+        <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-2 min-[390px]:pl-12">
           {p.phone && (
             <a
               href={whatsappLink(p.phone, message(p, url))}
@@ -131,9 +140,19 @@ export function InviteList({ tournament: x, onEdit }: { tournament: Tournament; 
             <button
               type="button"
               onClick={() => onEdit(p)}
-              className="min-h-11 rounded-xl px-2 text-sm font-semibold text-pd-accent active:bg-pd-sunken"
+              className="min-h-11 whitespace-nowrap rounded-xl px-2 text-sm font-semibold text-pd-accent active:bg-pd-sunken"
             >
               {t("invite.addContact")}
+            </button>
+          )}
+          {onReplace && (
+            <button
+              type="button"
+              onClick={() => onReplace(id)}
+              aria-label={t("replace.aria", { name: p.name })}
+              className="-mr-2 ml-auto min-h-11 whitespace-nowrap rounded-xl px-2 text-sm font-semibold text-pd-muted active:bg-pd-sunken sm:mr-0"
+            >
+              {t("replace.button")}
             </button>
           )}
         </div>

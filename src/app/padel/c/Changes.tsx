@@ -60,8 +60,8 @@ export function ChangeAlert({ tournament: x, token }: { tournament: Tournament; 
             {t("change.title")}
           </h2>
           <ul className="mt-2 space-y-1.5">
-            {fresh.map((c) => (
-              <li key={c.field} className="font-semibold leading-snug">
+            {fresh.map((c, i) => (
+              <li key={i} className="font-semibold leading-snug">
                 {text(c)}
               </li>
             ))}

@@ -16,6 +16,7 @@ import { isKnockoutFormat, type Match, type Round, type Tournament } from "../..
 import { groupName, koKey, matchTitle, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
 import { Confirmations } from "./Confirmations";
+import { ReplaceSheet } from "./ReplaceSheet";
 import { PendingView } from "./PendingView";
 import { EditableDetails } from "../../ui/EditTournament";
 import { GroupsStandings, StandingsTable } from "../../ui/StandingsTables";
@@ -62,6 +63,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
   const [tab, setTab] = useState<Tab>("games");
   const [roundN, setRoundN] = useState(() => firstOpenRound(x));
   const [editing, setEditing] = useState<Match | null>(null);
+  const [replacing, setReplacing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const wide = useWide();
@@ -284,7 +286,29 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
 
                 {finished && <p className="text-center text-sm text-pd-muted">{t("t.editAfter")}</p>}
 
-                <div className="flex gap-3 pt-6">
+                {/* Until the first result, nothing is final. */}
+                {!finished && p.scored === 0 && (
+                  <div className="flex flex-wrap gap-3 pt-3">
+                    <button
+                      disabled={busy}
+                      onClick={() => setReplacing(true)}
+                      className="min-h-12 flex-1 whitespace-nowrap rounded-xl border border-pd-line bg-pd-card px-4 font-semibold active:bg-pd-sunken"
+                    >
+                      {t("replace.title")}
+                    </button>
+                    {x.invites && (
+                      <button
+                        disabled={busy}
+                        onClick={() => window.confirm(t("undo.ask")) && run({ type: "undoDraw", tournamentId: x.id })}
+                        className="min-h-12 flex-1 whitespace-nowrap rounded-xl border border-pd-line bg-pd-card px-4 font-semibold active:bg-pd-sunken"
+                      >
+                        {t("undo.button")}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex gap-3 pt-3">
                   {finished ? (
                     <button
                       disabled={busy}
@@ -332,6 +356,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
           </div>
         </Page>
 
+        {replacing && <ReplaceSheet tournament={x} onClose={() => setReplacing(false)} />}
         {editing && <ScoreSheet tournament={x} match={editing} round={round} onClose={() => setEditing(null)} />}
       </div>
       {revealing && (
