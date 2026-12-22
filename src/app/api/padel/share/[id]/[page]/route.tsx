@@ -3,9 +3,10 @@ import { promises as fs } from "fs";
 import path from "path";
 import { readClub } from "../../../store.ts";
 import { requireOrganiser, unauthorized } from "../../../auth.ts";
-import { IMAGE_WIDTH, PAD, SIZE, paginate, type RoundBlock, type SharePage } from "../../../../../padel/share/paginate.ts";
+import { IMAGE_WIDTH, PAD, SIZE, hasDetails, paginate, type RoundBlock, type SharePage } from "../../../../../padel/share/paginate.ts";
 import { translate, type Key, type Lang } from "../../../../../padel/ui/i18n.ts";
-import type { Club, Match, Tournament } from "../../../../../padel/core/types.ts";
+import { venueName, type Club, type Match, type Tournament } from "../../../../../padel/core/types.ts";
+import { arrivalTime, leaf, longDate, shortDate } from "../../../../../padel/core/when.ts";
 import { groupName, roundTitle } from "../../../../../padel/ui/stage.ts";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +38,9 @@ const TILE = "#f3f8e2";
 const CARD_W = IMAGE_WIDTH - PAD * 2; // 968
 const CARD_PAD = 22;
 const GAP = 18;
-const PILL = 88;
+const PILL = 138;
 const CENTER = 110;
-const TEAM_W = (CARD_W - CARD_PAD * 2 - PILL - CENTER - GAP * 3) / 2; // 336
+const TEAM_W = (CARD_W - 4 - CARD_PAD * 2 - PILL - CENTER - GAP * 3) / 2; // 309, the 4 being the border
 
 interface Assets {
   semiBold: ArrayBuffer;
@@ -103,7 +104,7 @@ export async function GET(request: Request, ctx: Ctx) {
   const t = (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
   const nameOf = (pid: string) => club.players.find((p) => p.id === pid)?.name ?? "?";
 
-  return new ImageResponse(<Sheet club={club} tournament={tournament} page={current} assets={a} t={t} nameOf={nameOf} />, {
+  return new ImageResponse(<Sheet club={club} tournament={tournament} page={current} assets={a} t={t} lang={lang} nameOf={nameOf} />, {
     width: IMAGE_WIDTH,
     height: current.height,
     fonts: [
@@ -130,16 +131,19 @@ interface SheetProps {
   page: SharePage;
   assets: Assets;
   t: T;
+  lang: Lang;
   nameOf: (id: string) => string;
 }
 
-function Sheet({ tournament, page, assets, t, nameOf }: SheetProps) {
+function Sheet({ tournament, page, assets, t, lang, nameOf }: SheetProps) {
   const title = tournament.name || t(`format.${tournament.format}` as Key);
   const meta = t("share.meta", {
     format: t(`format.${tournament.format}` as Key),
     players: tournament.playerIds.length,
     rounds: Math.max(tournament.plannedRounds, tournament.rounds.length),
   });
+
+  const facts = [tournament.date && shortDate(tournament.date, lang), tournament.time, venueName(tournament.venue)].filter(Boolean).join(", ");
 
   return (
     <div
@@ -157,8 +161,10 @@ function Sheet({ tournament, page, assets, t, nameOf }: SheetProps) {
       {page.first ? (
         <Header logo={assets.logo} title={title} meta={meta} />
       ) : (
-        <SlimHeader logo={assets.logo} title={title} label={roundsLabel(page, t)} />
+        <SlimHeader logo={assets.logo} title={title} facts={facts} label={roundsLabel(page, t)} />
       )}
+
+      {page.first && hasDetails(tournament) && <Details tournament={tournament} t={t} lang={lang} />}
 
       {page.blocks.map((block) => (
         <Round key={block.roundN + (block.continued ? "c" : "")} block={block} t={t} nameOf={nameOf} />
@@ -208,7 +214,8 @@ function Header({ logo, title, meta }: { logo: string; title: string; meta: stri
       <div style={{ display: "flex", flexDirection: "column", gap: 12, width: 760 }}>
         <div
           style={{
-            fontSize: 64,
+            // A long name gets smaller letters before it gets cut.
+            fontSize: title.length > 20 ? 46 : 64,
             fontWeight: 800,
             lineHeight: 1.05,
             letterSpacing: -1.5,
@@ -225,22 +232,108 @@ function Header({ logo, title, meta }: { logo: string; title: string; meta: stri
   );
 }
 
-function SlimHeader({ logo, title, label }: { logo: string; title: string; label: string }) {
+const Clock = "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z";
+const Pin = "M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z";
+
+function Fact({ icon, text }: { icon: string; text: string }) {
   return (
-    <div style={{ height: SIZE.slimHeader, display: "flex", alignItems: "center", gap: 22 }}>
-      <Logo src={logo} size={68} />
+    <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 30, fontWeight: 600, whiteSpace: "nowrap" }}>
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={icon} />
+      </svg>
+      <div>{text}</div>
+    </div>
+  );
+}
+
+/** When and where, with the same calendar leaf the players see in the app. */
+function Details({ tournament, t, lang }: { tournament: Tournament; t: T; lang: Lang }) {
+  const { date, time } = tournament;
+  const venue = venueName(tournament.venue);
+  const day = date ? leaf(date, lang) : null;
+  // Once there are scores, nobody needs telling when to arrive.
+  const early = time && !tournament.rounds.some((r) => r.matches.some((m) => m.scoreA !== null));
+  return (
+    <div style={{ height: SIZE.details, display: "flex", alignItems: "flex-start" }}>
       <div
         style={{
-          width: 600,
-          fontSize: 42,
-          fontWeight: 800,
-          letterSpacing: -1,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
+          width: CARD_W,
+          height: SIZE.details - 32,
+          display: "flex",
+          alignItems: "center",
+          gap: 26,
+          padding: "0 22px",
+          borderRadius: 32,
+          background: "#ffffff",
+          border: `2px solid ${LINE}`,
         }}
       >
-        {title}
+        {day && (
+          <div
+            style={{
+              width: 140,
+              height: 140,
+              flexShrink: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              borderRadius: 24,
+              border: `2px solid ${LINE}`,
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                width: 140,
+                height: 40,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: ACCENT,
+                color: "#ffffff",
+                fontSize: 26,
+                fontWeight: 800,
+              }}
+            >
+              {day.weekday}
+            </div>
+            <div style={{ fontSize: 58, fontWeight: 800, lineHeight: 1, marginTop: 6 }}>{day.day}</div>
+            <div style={{ fontSize: 25, fontWeight: 600, lineHeight: 1, marginTop: 2, color: MUTED }}>{day.month}</div>
+          </div>
+        )}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {date && <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: -0.5, whiteSpace: "nowrap" }}>{longDate(date, lang)}</div>}
+          <div style={{ display: "flex", gap: 28 }}>
+            {time && <Fact icon={Clock} text={t("when.starts", { time })} />}
+            {venue && <Fact icon={Pin} text={venue} />}
+          </div>
+          {early && <div style={{ fontSize: 28, fontWeight: 600, color: MUTED }}>{t("when.arriveShort", { time: arrivalTime(time) })}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SlimHeader({ logo, title, facts, label }: { logo: string; title: string; facts: string; label: string }) {
+  return (
+    <div style={{ height: SIZE.slimHeader, display: "flex", alignItems: "center", gap: 22 }}>
+      <Logo src={logo} size={76} />
+      <div style={{ display: "flex", flexDirection: "column", width: 600 }}>
+        <div
+          style={{
+            width: 600,
+            fontSize: 40,
+            fontWeight: 800,
+            lineHeight: 1.15,
+            letterSpacing: -1,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {title}
+        </div>
+        {facts && <div style={{ fontSize: 28, fontWeight: 600, color: MUTED, whiteSpace: "nowrap" }}>{facts}</div>}
       </div>
       <div style={{ marginLeft: "auto", fontSize: 34, fontWeight: 800, color: ACCENT }}>{label}</div>
     </div>
@@ -279,7 +372,7 @@ function Round({ block, t, nameOf }: { block: RoundBlock; t: T; nameOf: (id: str
       </div>
 
       {block.matches.map((m) => (
-        <MatchRow key={m.id} match={m} nameOf={nameOf} group={m.group !== undefined ? groupName(t, m.group) : null} />
+        <MatchRow key={m.id} match={m} t={t} nameOf={nameOf} group={m.group !== undefined ? groupName(t, m.group) : null} />
       ))}
 
       <div style={{ height: SIZE.roundGap }} />
@@ -287,8 +380,9 @@ function Round({ block, t, nameOf }: { block: RoundBlock; t: T; nameOf: (id: str
   );
 }
 
-function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string) => string; group: string | null }) {
+function MatchRow({ match, t, nameOf, group }: { match: Match; t: T; nameOf: (id: string) => string; group: string | null }) {
   const scored = match.scoreA !== null && match.scoreB !== null;
+  const lost = (own: number | null, other: number | null) => own !== null && other !== null && own < other;
   return (
     <div
       style={{
@@ -306,6 +400,7 @@ function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string)
       <div
         style={{
           width: PILL,
+          flexShrink: 0,
           height: 60,
           borderRadius: 18,
           background: INK,
@@ -313,14 +408,15 @@ function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string)
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: 32,
+          fontSize: 27,
           fontWeight: 800,
+          whiteSpace: "nowrap",
         }}
       >
-        {"C" + match.court}
+        {t("t.court", { n: match.court })}
       </div>
 
-      <Team names={match.a.map(nameOf)} align="flex-start" />
+      <Team names={match.a.map(nameOf)} align="flex-start" dim={lost(match.scoreA, match.scoreB)} />
 
       <div style={{ width: CENTER, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
         <div
@@ -338,14 +434,15 @@ function MatchRow({ match, nameOf, group }: { match: Match; nameOf: (id: string)
         {group && <div style={{ fontSize: 22, fontWeight: 600, color: MUTED, whiteSpace: "nowrap" }}>{group}</div>}
       </div>
 
-      <Team names={match.b.map(nameOf)} align="flex-end" />
+      <Team names={match.b.map(nameOf)} align="flex-end" dim={lost(match.scoreB, match.scoreA)} />
     </div>
   );
 }
 
-function Team({ names, align }: { names: string[]; align: "flex-start" | "flex-end" }) {
+/** `dim` for the side that lost, so the winners stand out. */
+function Team({ names, align, dim }: { names: string[]; align: "flex-start" | "flex-end"; dim: boolean }) {
   return (
-    <div style={{ width: TEAM_W, display: "flex", flexDirection: "column", alignItems: align }}>
+    <div style={{ width: TEAM_W, display: "flex", flexDirection: "column", alignItems: align, color: dim ? MUTED : INK }}>
       {names.map((name, i) => (
         <div
           key={i}

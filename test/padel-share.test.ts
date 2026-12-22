@@ -160,3 +160,15 @@ test("the revision changes when a round is drawn or a score is entered, and not 
   t.rounds.push({ n: 3, matches: [match(1), match(2)], byes: [] });
   assert.notEqual(revision(t), scored, "drawing a round must bust the cache");
 });
+
+test("the day, hour and club add their height to the first image only", () => {
+  const plain: Tournament = tournament(8, 2);
+  const dated: Tournament = { ...plain, date: "2026-12-27", time: "10:00", venue: "padel-blu" };
+  for (const t of [plain, dated]) {
+    for (const p of paginate(t)) {
+      const top = p.first ? SIZE.header + (t.date ? SIZE.details : 0) : SIZE.slimHeader;
+      assert.equal(p.height, top + SIZE.footer + p.blocks.reduce((sum, b) => sum + blockHeight(b), 0));
+      assert.ok(p.height <= MAX_HEIGHT);
+    }
+  }
+});

@@ -1,4 +1,4 @@
-import type { Match, Tournament } from "../core/types.ts";
+import { venueName, type Match, type Tournament } from "../core/types.ts";
 
 /* How a tournament's fixtures are cut into images.
 
@@ -29,7 +29,9 @@ export const PAD = 56;
 
 export const SIZE = {
   /** Logo, title and the one-line summary, on the first image only. */
-  header: 292,
+  header: 236,
+  /** The day, hour and club, under it. Left out when none of them is known. */
+  details: 216,
   /** A slim reminder of which tournament this is, on the later images. */
   slimHeader: 132,
   footer: 104,
@@ -74,20 +76,23 @@ export function blockHeight(block: RoundBlock): number {
   return SIZE.roundHeading + block.matches.length * (SIZE.match + SIZE.matchGap) + SIZE.roundGap;
 }
 
-function chrome(first: boolean): number {
-  return (first ? SIZE.header : SIZE.slimHeader) + SIZE.footer;
+/** Whether there is a day, an hour or a club to show. */
+export const hasDetails = (t: Tournament) => !!(t.date || t.time || venueName(t.venue));
+
+function chrome(t: Tournament, first: boolean): number {
+  return (first ? SIZE.header + (hasDetails(t) ? SIZE.details : 0) : SIZE.slimHeader) + SIZE.footer;
 }
 
 /** Cut the rounds into pages of at most `cap` pixels, without balancing. */
 function pack(t: Tournament, cap: number): RoundBlock[][] {
   const pages: RoundBlock[][] = [];
   let current: RoundBlock[] = [];
-  let used = chrome(true);
+  let used = chrome(t, true);
 
   const flush = () => {
     pages.push(current);
     current = [];
-    used = chrome(false);
+    used = chrome(t, false);
   };
 
   for (const round of t.rounds) {
@@ -115,7 +120,7 @@ function pack(t: Tournament, cap: number): RoundBlock[][] {
       const fixed = SIZE.roundHeading + SIZE.roundGap;
       const rows = Math.floor((room - fixed) / (SIZE.match + SIZE.matchGap));
 
-      if (!fresh && height <= cap - chrome(false)) {
+      if (!fresh && height <= cap - chrome(t, false)) {
         // It would fit on an empty page, so move it there whole.
         flush();
         continue;
@@ -149,7 +154,7 @@ export function paginate(t: Tournament): SharePage[] {
 
   // Balance: find the lowest height cap that still needs no more images than
   // the greedy pass. The page count never goes up; the pages just even out.
-  let lo = chrome(false) + SIZE.roundHeading + SIZE.match + SIZE.roundGap;
+  let lo = chrome(t, false) + SIZE.roundHeading + SIZE.match + SIZE.roundGap;
   let hi = MAX_HEIGHT;
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2);
@@ -167,7 +172,7 @@ export function paginate(t: Tournament): SharePage[] {
       total: pages.length,
       first,
       blocks,
-      height: chrome(first) + blocks.reduce((sum, b) => sum + blockHeight(b), 0),
+      height: chrome(t, first) + blocks.reduce((sum, b) => sum + blockHeight(b), 0),
       fromRound: rounds.length ? Math.min(...rounds) : 0,
       toRound: rounds.length ? Math.max(...rounds) : 0,
     };
