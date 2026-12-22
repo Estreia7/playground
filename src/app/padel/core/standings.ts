@@ -37,6 +37,9 @@ export interface Standings {
 
 export const isScored = (m: Match) => m.scoreA !== null && m.scoreB !== null;
 
+/** Somebody has a result, so the draw can no longer be thrown away. */
+export const hasScores = (t: Tournament) => t.rounds.some((r) => r.matches.some((x) => x.scoreA !== null || x.scoreB !== null));
+
 const teamKey = (p: Pair) => p[0] + "|" + p[1];
 
 function emptyLine(key: string, ids: string[]): Line {

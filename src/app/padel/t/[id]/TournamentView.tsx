@@ -46,7 +46,7 @@ export function TournamentView() {
     );
   }
   if (tournament.status === "pending") return <PendingView tournament={tournament} />;
-  return <Loaded key={tournament.id} tournament={tournament} />;
+  return <Loaded key={tournament.id + ":" + (tournament.draws ?? 0)} tournament={tournament} />;
 }
 
 /** The round to open on: the first one still missing a score. */
@@ -87,14 +87,15 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
   // made on the spot had its own scene on creation, and once there are scores
   // the draw is old news. Worked out while rendering, so the draw is never
   // glimpsed before its show.
-  const [seen, setSeen] = useState(() => hasSeen(organiserKey(x.id)));
+  const drawKey = organiserKey(x);
+  const [seen, setSeen] = useState(() => hasSeen(drawKey));
   const [replaying, setReplaying] = useState(false);
-  const revealing = replaying || (!seen && !!x.invites && x.status === "active" && p.scored === 0);
+  const revealing = replaying || (!seen && (!!x.invites || (x.draws ?? 0) > 1) && x.status === "active" && p.scored === 0);
   const endReveal = useCallback(() => {
-    markSeen(organiserKey(x.id));
+    markSeen(drawKey);
     setSeen(true);
     setReplaying(false);
-  }, [x.id]);
+  }, [drawKey]);
   const finished = x.status === "finished";
   const canDraw = x.format === "mexicano" && !finished && !!last && roundComplete(x, last.n);
   // Mexicano can always draw another round, so "done" means the planned ones

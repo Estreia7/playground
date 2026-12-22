@@ -1,9 +1,14 @@
+import type { Tournament } from "../core/types.ts";
+
 /* Whether this device has already watched a draw: a player's by their link, the
    organiser's by the tournament. Where storage is blocked it simply plays again
    next visit. */
 const key = (id: string) => `padel-draw-seen:${id}`;
 
-export const organiserKey = (tournamentId: string) => `organiser:${tournamentId}`;
+/** A new draw is a new ceremony. */
+const drawn = (t: Tournament) => (t.draws ? `:${t.draws}` : "");
+export const organiserKey = (t: Tournament) => `organiser:${t.id}${drawn(t)}`;
+export const playerKey = (token: string, t: Tournament) => token + drawn(t);
 
 export function hasSeen(id: string) {
   try {

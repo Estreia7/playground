@@ -1,16 +1,17 @@
 import { LIMITS, VENUES, isPairFormat } from "./types.ts";
 import type { Change, Club, Format, Invite, Pair, Player, Scoring, Tournament, VenueId } from "./types.ts";
-import { drawGroups, knockoutRounds, refreshBracket, validShape } from "./groups.ts";
+import { defaultShape, drawGroups, knockoutRounds, refreshBracket, validShape } from "./groups.ts";
 import {
   americanoSchedule,
   groupsSchedule,
   maxCourts,
   mexicanoRound,
   shuffle,
+  suggestedRounds,
   teamsSchedule,
   type Rng,
 } from "./schedule.ts";
-import { roundComplete, standings } from "./standings.ts";
+import { hasScores, roundComplete, standings } from "./standings.ts";
 import { validDate, validTime } from "./when.ts";
 
 /* Every change to the club goes through `apply`: the phone sends an action,
@@ -63,7 +64,10 @@ export type Action =
   /** Changes a tournament's details. Only the fields given are changed. */
   | { type: "editTournament"; tournamentId: string; name?: string; venue?: VenueId; date?: string; time?: string }
   /** The organiser drawing without waiting for everyone. */
-  | { type: "drawNow"; tournamentId: string };
+  | { type: "drawNow"; tournamentId: string }
+  /** Another format, before any score. `order` is the same players in the
+      order that makes the pairs. With `reconfirm` everyone is asked again. */
+  | { type: "changeFormat"; tournamentId: string; format: Format; order?: string[]; reconfirm?: boolean };
 
 export type ErrorCode =
   | "badRequest"
@@ -88,6 +92,7 @@ export type ErrorCode =
   | "badPhoto"
   | "badWhen"
   | "notPending"
+  | "hasScores"
   | "pending";
 
 export type Result = { ok: true; club: Club; id?: string } | { ok: false; error: ErrorCode };
@@ -189,6 +194,8 @@ export function apply(club: Club, action: Action, env: Env): Result {
     }
     case "editTournament":
       return editTournament(club, action, env);
+    case "changeFormat":
+      return changeFormat(club, action, env);
     case "drawNow": {
       const t = club.tournaments.find((x) => x.id === action.tournamentId);
       if (!t) return fail("notFound");
@@ -330,9 +337,61 @@ function editTournament(club: Club, a: Extract<Action, { type: "editTournament" 
   return { ok: true, club: replace(club, next), id: t.id };
 }
 
+/** Changes the format of a tournament nobody has scored in yet. What was
+    drawn no longer means anything, so it is drawn again, unless it is still
+    waiting for its players or they are asked to confirm once more. */
+function changeFormat(club: Club, a: Extract<Action, { type: "changeFormat" }>, env: Env): Result {
+  const t = club.tournaments.find((x) => x.id === a.tournamentId);
+  if (!t) return fail("notFound");
+  if (t.status === "finished") return fail("finished");
+  if (hasScores(t)) return fail("hasScores");
+  if (!["americano", "mexicano", "teams", "groups"].includes(a.format) || a.format === t.format) return fail("badRequest");
+
+  const ids = a.order ?? t.playerIds;
+  if (!Array.isArray(ids) || ids.length !== t.playerIds.length || new Set(ids).size !== ids.length || !ids.every((id) => t.playerIds.includes(id))) {
+    return fail("badRequest");
+  }
+  const pairs = isPairFormat(a.format);
+  if (pairs && ids.length % 2 === 1) return fail("oddTeams");
+  const shape = a.format === "groups" ? defaultShape(ids.length / 2) : null;
+  if (a.format === "groups" && !shape) return fail("badGroups");
+
+  // Everything that belonged to the old format goes.
+  const { teams: _t, groups: _g, groupCount: _c, qualifiers: _q, ...rest } = t;
+  void [_t, _g, _c, _q];
+  const courts = Math.min(t.courts, maxCourts(ids.length, a.format));
+  const next: Tournament = {
+    ...rest,
+    format: a.format,
+    playerIds: [...ids],
+    courts,
+    plannedRounds: suggestedRounds(ids.length, courts),
+    rounds: [],
+  };
+  // A name nobody typed says the format, so it follows it.
+  const day = t.date ?? t.createdAt;
+  if (t.name === defaultName(t.format, day)) next.name = defaultName(a.format, day);
+  if (pairs) {
+    next.teams = [];
+    for (let i = 0; i < ids.length; i += 2) next.teams.push([ids[i], ids[i + 1]]);
+  }
+  if (shape) {
+    next.groupCount = shape.groups;
+    next.qualifiers = shape.qualifiers;
+  }
+  if (t.invites) {
+    next.changes = [...(t.changes ?? []), { at: env.now(), field: "format" as const, from: t.format, to: a.format }].slice(-MAX_CHANGES);
+    if (a.reconfirm) {
+      next.status = "pending";
+      next.invites = Object.fromEntries(Object.entries(t.invites).map(([id, inv]) => [id, { token: inv.token }]));
+    }
+  }
+  return { ok: true, club: replace(club, next.status === "pending" ? next : draw(next, env)), id: t.id };
+}
+
 /** Makes the schedule and starts the tournament. */
 function draw(t: Tournament, env: Env): Tournament {
-  const out: Tournament = { ...t, status: "active", rounds: [] };
+  const out: Tournament = { ...t, status: "active", rounds: [], draws: (t.draws ?? 0) + 1 };
   const ids = t.playerIds;
   if (t.format === "teams") {
     out.rounds = teamsSchedule(t.teams ?? [], t.courts, env.rng, env.newId);

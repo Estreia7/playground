@@ -9,7 +9,7 @@ import { GroupsStandings, StandingsTable } from "../ui/StandingsTables";
 import { ChangeAlert, ChangeLog } from "./Changes";
 import { HowToPlay, NextMatch, Record, Standing, Ticket, type Ok } from "./PlayerCards";
 import { DrawReveal } from "./DrawReveal";
-import { hasSeen, markSeen } from "./seen.ts";
+import { hasSeen, markSeen, playerKey } from "./seen.ts";
 import { Avatar } from "../ui/Avatar";
 import { MyPhoto } from "./MyPhoto";
 import { groupName, roundTitle } from "../ui/stage.ts";
@@ -95,12 +95,16 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
   const total = x.playerIds.length;
   const drawn = x.status !== "pending";
   // Worked out while rendering, so the draw is never glimpsed before its show.
-  const [seen, setSeen] = useState(() => hasSeen(token));
-  const revealing = x.status === "active" && !seen;
+  // By draw: a tournament drawn again while the page is open plays again.
+  const drawKey = playerKey(token, x);
+  const [watched, setWatched] = useState("");
+  const [replaying, setReplaying] = useState(false);
+  const revealing = x.status === "active" && (replaying || (watched !== drawKey && !hasSeen(drawKey)));
   const endReveal = useCallback(() => {
-    markSeen(token);
-    setSeen(true);
-  }, [token]);
+    markSeen(drawKey);
+    setWatched(drawKey);
+    setReplaying(false);
+  }, [drawKey]);
   const pairs = isPairFormat(x.format);
   const when = (iso: string) =>
     new Date(iso).toLocaleString(lang === "pt" ? "pt-PT" : "en-GB", {
@@ -151,7 +155,7 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
 
   return (
     <>
-      {revealing && <DrawReveal tournament={x} me={me} names={snap.names} photos={snap.photos} onDone={endReveal} />}
+      {revealing && <DrawReveal key={drawKey} tournament={x} me={me} names={snap.names} photos={snap.photos} onDone={endReveal} />}
       <main inert={revealing}>
         <ChangeAlert tournament={x} token={token} />
         <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">
@@ -200,7 +204,7 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
             {x.status === "active" && (
               <button
                 type="button"
-                onClick={() => setSeen(false)}
+                onClick={() => setReplaying(true)}
                 className="mt-3 min-h-11 w-full rounded-xl text-sm font-semibold text-pd-accent active:bg-pd-accent-soft"
               >
                 {t("reveal.again")}

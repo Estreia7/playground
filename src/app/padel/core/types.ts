@@ -52,7 +52,7 @@ export interface Invite {
 export interface Change {
   /** When it was changed (ISO). */
   at: string;
-  field: "name" | "venue" | "date" | "time";
+  field: "name" | "venue" | "date" | "time" | "format";
   /** Missing when it had never been set. */
   from?: string;
   to: string;
@@ -113,6 +113,9 @@ export interface Tournament {
   /** Confirmations, by player id. Older tournaments, and ones started without
       asking, don't have them. */
   invites?: Record<string, Invite>;
+  /** How many times it has been drawn, so a new draw gets its own ceremony.
+      Older tournaments don't have it. */
+  draws?: number;
   /** Changes to the details above, oldest first. */
   changes?: Change[];
   /** Groups format: how many groups to draw, kept until the draw. */

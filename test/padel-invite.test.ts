@@ -205,3 +205,80 @@ test("a pair's place is counted in pairs", () => {
   assert.deepEqual(shownPlace({ format: "teams", place: 3, field: 8 }), { place: 2, field: 4 });
   assert.deepEqual(shownPlace({ format: "americano", place: 3, field: 8 }), { place: 3, field: 8 });
 });
+
+/* ── another format ──────────────────────────────────────────── */
+
+const EIGHT = ["Ana", "Bia", "Rui", "Zé", "Eva", "Gil", "Ivo", "Lia"];
+const drawnClub = (over = {}) => {
+  const c = create({ players: EIGHT, courts: 2, ...over });
+  return run(c, { type: "drawNow", tournamentId: c.tournaments[0].id });
+};
+
+test("changing the format draws again, keeps the confirmations and tells the players", () => {
+  const before = drawnClub({ name: "", date: "2026-12-27" }).tournaments[0];
+  const club = drawnClub({ name: "", date: "2026-12-27" });
+  const t = club.tournaments[0];
+  const order = [...t.playerIds].reverse();
+  const x = run(club, { type: "changeFormat", tournamentId: t.id, format: "teams", order }).tournaments[0];
+  assert.equal(before.draws, 1);
+  assert.equal(x.draws, 2);
+  assert.equal(x.status, "active");
+  assert.equal(x.format, "teams");
+  assert.deepEqual(x.teams?.[0], [order[0], order[1]]);
+  assert.equal(x.plannedRounds, x.rounds.length);
+  assert.deepEqual(x.invites, t.invites);
+  assert.notEqual(x.name, t.name); // the automatic name says the format
+  assert.deepEqual([x.changes?.at(-1)?.field, x.changes?.at(-1)?.from, x.changes?.at(-1)?.to], ["format", "americano", "teams"]);
+  assert.equal(publicTournament(x).draws, 2);
+});
+
+test("every format can become any other, leaving nothing of the old one behind", () => {
+  const all = ["americano", "mexicano", "teams", "groups"] as const;
+  for (const from of all)
+    for (const to of all) {
+      const club = drawnClub({ format: from, ...(from === "groups" && { groups: 1, qualifiers: 2 }) });
+      const t = club.tournaments[0];
+      const r = apply(club, { type: "changeFormat", tournamentId: t.id, format: to }, e);
+      assert.equal(r.ok, from !== to);
+      if (!r.ok) continue;
+      const x = r.club.tournaments[0];
+      assert.ok(x.rounds.length > 0);
+      assert.equal(!!x.teams, to === "teams" || to === "groups");
+      assert.equal(!!x.groups, to === "groups");
+      assert.equal(!!x.groupCount, to === "groups");
+      assert.equal(x.name, "Natal");
+    }
+});
+
+test("asking again clears the confirmations and waits, with the same links", () => {
+  const club = drawnClub();
+  const t = club.tournaments[0];
+  t.invites![t.playerIds[0]].acceptedAt = "2026-12-21T20:00:00.000Z";
+  const x = run(club, { type: "changeFormat", tournamentId: t.id, format: "mexicano", reconfirm: true }).tournaments[0];
+  assert.equal(x.status, "pending");
+  assert.equal(x.rounds.length, 0);
+  for (const id of t.playerIds) assert.deepEqual(x.invites?.[id], { token: t.invites?.[id].token });
+});
+
+test("a tournament still waiting changes format without a draw", () => {
+  const club = create({ players: EIGHT });
+  const x = run(club, { type: "changeFormat", tournamentId: club.tournaments[0].id, format: "groups" }).tournaments[0];
+  assert.equal(x.status, "pending");
+  assert.equal(x.draws, undefined);
+  assert.equal(x.groupCount !== undefined && x.qualifiers !== undefined, true);
+});
+
+test("the format stays once there is a score, and bad requests are refused", () => {
+  const club = drawnClub();
+  const t = club.tournaments[0];
+  const go = (c: Club, a: object) => apply(c, { type: "changeFormat", tournamentId: t.id, format: "teams", ...a } as Action, e);
+  const scored = structuredClone(club);
+  scored.tournaments[0].rounds[0].matches[0].scoreA = 14;
+  scored.tournaments[0].rounds[0].matches[0].scoreB = 10;
+  assert.deepEqual(go(scored, {}), { ok: false, error: "hasScores" });
+  assert.equal(go(club, { order: t.playerIds.slice(1) }).ok, false);
+  assert.equal(go(club, { order: t.playerIds.map(() => t.playerIds[0]) }).ok, false);
+  assert.equal(go(club, { format: "xadrez" }).ok, false);
+  const five = drawnClub({ players: EIGHT.slice(0, 5), courts: 1 });
+  assert.deepEqual(go(five, { tournamentId: five.tournaments[0].id }), { ok: false, error: "oddTeams" });
+});

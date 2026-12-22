@@ -5,9 +5,9 @@ import { usePadel } from "../ui/PadelProvider";
 import { Section } from "../ui/parts";
 import { netChanges } from "../core/changes.ts";
 import { shortDate, longDate } from "../core/when.ts";
-import { venueName, type Change, type Tournament } from "../core/types.ts";
+import { venueName, type Change, type Format, type Tournament } from "../core/types.ts";
 
-/* When the organiser changes the name, club, day or hour, the player is told
+/* When the organiser changes the name, club, day, hour or format, the player is told
    at the top of their page, and it keeps pulsing until they say they saw it.
    What they have seen is remembered on their phone. */
 
@@ -17,10 +17,14 @@ function useChangeText() {
   const { t, lang } = usePadel();
   return (c: Change, short = false) => {
     const show = (v: string) =>
-      c.field === "venue" ? (venueName(v) ?? v) : c.field === "date" ? (short ? shortDate : longDate)(v, lang) : v;
-    return c.from
-      ? t(`change.${c.field}`, { from: show(c.from), to: show(c.to) })
-      : t(`change.${c.field}.set`, { to: show(c.to) });
+      c.field === "format"
+        ? t(`format.${v as Format}`)
+        : c.field === "venue"
+          ? (venueName(v) ?? v)
+          : c.field === "date"
+            ? (short ? shortDate : longDate)(v, lang)
+            : v;
+    return c.from ? t(`change.${c.field}`, { from: show(c.from), to: show(c.to) }) : t(`change.${c.field}.set`, { to: show(c.to) });
   };
 }
 
@@ -83,7 +87,12 @@ export function ChangeLog({ tournament: x }: { tournament: Tournament }) {
           <li key={i} className="px-4 py-3">
             <p className="leading-snug">{text(c, true)}</p>
             <p className="mt-0.5 text-sm text-pd-muted">
-              {new Date(c.at).toLocaleString(lang === "pt" ? "pt-PT" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              {new Date(c.at).toLocaleString(lang === "pt" ? "pt-PT" : "en-GB", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
             </p>
           </li>
         ))}
