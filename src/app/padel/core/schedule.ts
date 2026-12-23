@@ -1,4 +1,4 @@
-import { isPairFormat, type Format, type Match, type Pair, type Round } from "./types.ts";
+import { isPairFormat, type Format, type GroupGames, type Match, type Pair, type Round } from "./types.ts";
 
 /* Draws the matches.
 
@@ -284,6 +284,26 @@ function circleRounds(count: number, rng: Rng): [number, number][][] {
   return out;
 }
 
+/** A group's matches, circle round by circle round, for as many matches each as
+    were asked for. An even group just plays its first rounds. In an odd one
+    somebody rests each round, so `games` matches each (always an even number)
+    take one round more, and the pairs who never rested would have one match
+    too many: they all meet each other in the middle round, which is left out. */
+function groupCircle(size: number, games: GroupGames, rng: Rng): [number, number][][] {
+  if (typeof games === "number" && games < size - 1) {
+    if (size % 2 === 0) return circleRounds(size, rng).slice(0, games);
+    const who = shuffle(Array.from({ length: size }, (_, i) => i), rng);
+    return Array.from({ length: games + 1 }, (_, r) =>
+      Array.from({ length: r === games / 2 ? games / 2 : (size - 1) / 2 }, (_, i): [number, number] => [
+        who[(r + i + 1) % size],
+        who[(r - i - 1 + size) % size],
+      ]),
+    );
+  }
+  const once = circleRounds(size, rng);
+  return games === "twice" ? [...once, ...once.map((r) => r.map(([x, y]): [number, number] => [y, x]))] : once;
+}
+
 /** Splits one circle round into waves of at most `courts` matches; everyone
     not on court in a wave sits it out. */
 function toWaves(
@@ -323,8 +343,14 @@ export function teamsSchedule(teams: readonly Pair[], courts: number, rng: Rng, 
 /** Group stage: a round robin inside each group, played side by side. Round r
     of every group goes on court together, split into waves when there are more
     matches than courts, so the groups finish at about the same time. */
-export function groupsSchedule(groups: readonly Pair[][], courts: number, rng: Rng, newId: () => string): Round[] {
-  const circles = groups.map((g) => circleRounds(g.length, rng));
+export function groupsSchedule(
+  groups: readonly Pair[][],
+  courts: number,
+  rng: Rng,
+  newId: () => string,
+  games: GroupGames = "all",
+): Round[] {
+  const circles = groups.map((g) => groupCircle(g.length, games, rng));
   const depth = Math.max(0, ...circles.map((c) => c.length));
   const everyone = groups.flat(2);
   const rounds: Round[] = [];
@@ -336,12 +362,11 @@ export function groupsSchedule(groups: readonly Pair[][], courts: number, rng: R
 }
 
 /** How many group-stage rounds `groupsSchedule` will draw. */
-export function groupStageRounds(sizes: readonly number[], courts: number): number {
-  const depth = Math.max(0, ...sizes.map((s) => (s < 2 ? 0 : s % 2 === 0 ? s - 1 : s)));
+export function groupStageRounds(sizes: readonly number[], courts: number, games: GroupGames = "all"): number {
+  const circles = sizes.map((s) => (s < 2 ? [] : groupCircle(s, games, () => 0).map((r) => r.length)));
   let rounds = 0;
-  for (let r = 0; r < depth; r++) {
-    const games = sizes.reduce((sum, s) => sum + (r < (s % 2 === 0 ? s - 1 : s) ? Math.floor(s / 2) : 0), 0);
-    rounds += Math.ceil(games / Math.max(1, courts));
+  for (let r = 0; circles.some((c) => r < c.length); r++) {
+    rounds += Math.ceil(circles.reduce((sum, c) => sum + (c[r] ?? 0), 0) / Math.max(1, courts));
   }
   return rounds;
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { errorText, usePadel } from "./PadelProvider";
 import { RulesFields } from "./Rules";
 import { Sheet } from "./Sheet";
-import { defaultPlay, rulesOf } from "../core/rules.ts";
+import { defaultPlay, plannedKoSize, rulesOf } from "../core/rules.ts";
 import { hasScores, isScored } from "../core/standings.ts";
 import { isKnockoutFormat, type Tournament } from "../core/types.ts";
 
@@ -17,7 +17,6 @@ export function RulesSheet({ tournament: x, onClose }: { tournament: Tournament;
   const [placement, setPlacement] = useState(x.placement ?? "none");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const size = x.format === "knockout" ? (x.teams?.length ?? 0) : (x.groupCount ?? x.groups?.length ?? 0) * (x.qualifiers ?? 0);
   // Once a knockout match is played, who plays on is settled.
   const started = x.rounds.some((r) => r.ko && r.matches.some(isScored));
 
@@ -40,7 +39,8 @@ export function RulesSheet({ tournament: x, onClose }: { tournament: Tournament;
         onPlay={setPlay}
         placement={placement}
         onPlacement={isKnockoutFormat(x.format) && !started ? setPlacement : undefined}
-        bracketSize={size}
+        bracketSize={plannedKoSize(x)}
+        groupPairs={x.format === "groups" ? x.playerIds.length / 2 : 0}
       />
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-pd-danger/10 px-4 py-3 text-sm text-pd-danger">

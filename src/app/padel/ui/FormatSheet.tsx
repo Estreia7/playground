@@ -3,8 +3,12 @@
 import { useState } from "react";
 import { errorText, usePadel } from "./PadelProvider";
 import { Sheet } from "./Sheet";
+import { FormatHelp } from "./FormatHelp";
+import { GroupFields } from "./GroupFields";
 import { FORMAT_FAMILIES, formatProblem } from "./formats.ts";
-import { isPairFormat, type Format, type Tournament } from "../core/types.ts";
+import { groupPlan, type GroupChoice } from "../core/groups.ts";
+import { plannedKoSize } from "../core/rules.ts";
+import { isPairFormat, type Format, type Placement, type Tournament } from "../core/types.ts";
 
 /* Another format for a tournament without results. Whatever was drawn is
    thrown away, so it says so and always asks before doing it. */
@@ -12,6 +16,11 @@ import { isPairFormat, type Format, type Tournament } from "../core/types.ts";
 export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
   const { t, act, nameOf } = usePadel();
   const [format, setFormat] = useState<Format | null>(null);
+  // Groups can be set up another way without leaving the format.
+  const [groups, setGroups] = useState<GroupChoice>(
+    x.format === "groups" ? { groups: x.groupCount ?? x.groups?.length, first: plannedKoSize(x), games: x.groupGames } : {},
+  );
+  const [placement, setPlacement] = useState<Placement>(x.format === "groups" ? (x.placement ?? "none") : "third");
   const [order, setOrder] = useState(x.playerIds);
   const [held, setHeld] = useState<number | null>(null);
   const [reconfirm, setReconfirm] = useState(false);
@@ -22,6 +31,8 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
   const drawn = x.status !== "pending";
   // Somebody has confirmed, so there is something to ask again.
   const canReask = Object.values(x.invites ?? {}).some((i) => i.acceptedAt) || (drawn && !!x.invites);
+  const plan = format === "groups" ? groupPlan(n / 2, groups) : null;
+  const same = format === x.format;
   const problem = (f: Format) => {
     const why = formatProblem(f, n);
     return why ? t(why) : "";
@@ -48,8 +59,8 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
   async function save() {
     if (!format) return;
     const names = { from: t(`format.${x.format}`), to: t(`format.${format}`) };
-    const ask = canReask && reconfirm ? "format.askAgain" : drawn ? "format.askDraw" : "format.askWait";
-    if (!window.confirm(t(ask, names))) return;
+    const how = canReask && reconfirm ? "askAgain" : drawn ? "askDraw" : "askWait";
+    if (!window.confirm(same ? t(`groups.${how}`) : t(`format.${how}`, names))) return;
     setSaving(true);
     setError("");
     const r = await act({
@@ -57,6 +68,7 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
       tournamentId: x.id,
       format,
       ...(isPairFormat(format) && { order }),
+      ...(plan && { ...plan.shape, groupGames: plan.games, placement }),
       ...(canReask && reconfirm && { reconfirm }),
     });
     setSaving(false);
@@ -75,28 +87,37 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
             {family.formats.map((f) => {
               const now = f === x.format;
               const why = now ? t("format.current") : problem(f);
+              const off = !!why && !(now && f === "groups");
               const on = format === f;
               return (
-                <button
-                  key={f}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  disabled={!!why}
-                  onClick={() => setFormat(f)}
-                  className={`block w-full rounded-2xl border p-4 text-left disabled:bg-pd-sunken ${on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"}`}
-                >
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className={`font-bold ${on ? "text-pd-accent" : why ? "text-pd-muted" : ""}`}>{t(`format.${f}`)}</span>
-                    {why && <span className="max-w-[55%] text-right text-sm font-semibold text-pd-muted">{why}</span>}
-                  </span>
-                  <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
-                </button>
+                <div key={f} className="relative">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={off}
+                    onClick={() => setFormat(f)}
+                    className={`block w-full rounded-2xl border p-4 pr-16 text-left disabled:bg-pd-sunken ${on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"}`}
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className={`font-bold ${on ? "text-pd-accent" : off ? "text-pd-muted" : ""}`}>{t(`format.${f}`)}</span>
+                      {why && <span className="max-w-[55%] text-right text-sm font-semibold text-pd-muted">{why}</span>}
+                    </span>
+                    <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
+                  </button>
+                  <FormatHelp format={f} title={t(`format.${f}`)} />
+                </div>
               );
             })}
           </div>
         ))}
       </div>
+
+      {plan && (
+        <div className="mt-5">
+          <GroupFields pairs={n / 2} choice={groups} onChoice={setGroups} placement={placement} onPlacement={setPlacement} />
+        </div>
+      )}
 
       {format && isPairFormat(format) && (
         <div className="mt-5">
@@ -156,7 +177,7 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
         disabled={!format || saving}
         className="mt-5 min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
       >
-        {saving ? t("players.saving") : format ? t("format.save", { format: t(`format.${format}`) }) : t("format.pick")}
+        {saving ? t("players.saving") : same ? t("groups.save") : format ? t("format.save", { format: t(`format.${format}`) }) : t("format.pick")}
       </button>
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import { LIMITS, VENUES, isKnockoutFormat, isPairFormat } from "./types.ts";
-import type { Change, Club, Format, Invite, Pair, Placement, Player, Rules, Scoring, Tournament, VenueId } from "./types.ts";
-import { KNOCKOUT_PAIRS, defaultShape, drawGroups, firstKnockoutRound, knockoutRounds, refreshBracket, validShape } from "./groups.ts";
+import type { Change, Club, Format, GroupGames, Invite, Pair, Placement, Player, Rules, Scoring, Tournament, VenueId } from "./types.ts";
+import { KNOCKOUT_PAIRS, defaultShape, drawGroups, firstKnockoutRound, gameOptions, knockoutRounds, refreshBracket, validShape, type GroupShape } from "./groups.ts";
 import {
   americanoSchedule,
   groupsSchedule,
@@ -36,9 +36,13 @@ export type Action =
       /** Player names in order. For fixed teams and groups, consecutive
           names are partners: 1+2, 3+4, … */
       players: string[];
-      /** Groups format: how many groups, and how many pairs go through from each. */
+      /** Groups format: how many groups, how many pairs go through from each,
+          how many more as the best of the next place, and the matches each
+          pair plays in its group. */
       groups?: number;
       qualifiers?: number;
+      wildcards?: number;
+      groupGames?: GroupGames;
       venue?: VenueId;
       /** "2026-12-27" and "21:00". */
       date?: string;
@@ -70,8 +74,20 @@ export type Action =
   /** The organiser drawing without waiting for everyone. */
   | { type: "drawNow"; tournamentId: string }
   /** Another format, before any score. `order` is the same players in the
-      order that makes the pairs. With `reconfirm` everyone is asked again. */
-  | { type: "changeFormat"; tournamentId: string; format: Format; order?: string[]; reconfirm?: boolean }
+      order that makes the pairs. With `reconfirm` everyone is asked again.
+      A groups tournament can also change to groups set up another way. */
+  | {
+      type: "changeFormat";
+      tournamentId: string;
+      format: Format;
+      order?: string[];
+      reconfirm?: boolean;
+      placement?: Placement;
+      groups?: number;
+      qualifiers?: number;
+      wildcards?: number;
+      groupGames?: GroupGames;
+    }
   /** Throws the draw away and goes back to waiting for the players. */
   | { type: "undoDraw"; tournamentId: string }
   /** Someone drops out and `name` comes in, before any score. For a tournament
@@ -263,6 +279,16 @@ function replace(club: Club, t: Tournament): Club {
   return { ...club, tournaments: club.tournaments.map((x) => (x.id === t.id ? t : x)) };
 }
 
+type GroupSetup = Pick<Tournament, "groupCount" | "qualifiers" | "wildcards" | "groupGames">;
+
+/** How the groups were asked for, as the tournament keeps it, or null when it
+    doesn't work for this many pairs. */
+function groupSetup(pairs: number, a: Partial<GroupShape> & { groupGames?: GroupGames }): GroupSetup | null {
+  const { groups = 0, qualifiers = 0, wildcards = 0, groupGames = "all" } = a;
+  if (!validShape(pairs, { groups, qualifiers, wildcards }) || !gameOptions(pairs, groups).includes(groupGames)) return null;
+  return { groupCount: groups, qualifiers, ...(wildcards > 0 && { wildcards }), ...(groupGames !== "all" && { groupGames }) };
+}
+
 function createTournament(club: Club, a: Extract<Action, { type: "createTournament" }>, env: Env): Result {
   if (!FORMATS.includes(a.format)) return fail("badRequest");
   const scoring = validScoring(a.scoring);
@@ -276,8 +302,8 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
     if (names.slice(0, i).some((n) => sameName(n, names[i]))) return fail("duplicatePlayer");
   }
   if (isPairFormat(a.format) && names.length % 2 === 1) return fail("oddTeams");
-  const shape = { groups: a.groups ?? 0, qualifiers: a.qualifiers ?? 0 };
-  if (a.format === "groups" && !validShape(names.length / 2, shape)) return fail("badGroups");
+  const setup = a.format === "groups" ? groupSetup(names.length / 2, a) : null;
+  if (a.format === "groups" && !setup) return fail("badGroups");
   if (a.format === "knockout" && !KNOCKOUT_PAIRS.includes(names.length / 2)) return fail("badKnockout");
   const rules = a.rules === undefined ? undefined : validRules(a.rules, a.format, scoring);
   if (rules === null || (a.placement !== undefined && !PLACEMENTS.includes(a.placement))) return fail("badRules");
@@ -323,10 +349,7 @@ function createTournament(club: Club, a: Extract<Action, { type: "createTourname
   }
   if (rules) t.rules = rules;
   if (a.placement && isKnockoutFormat(a.format)) t.placement = a.placement;
-  if (a.format === "groups") {
-    t.groupCount = shape.groups;
-    t.qualifiers = shape.qualifiers;
-  }
+  Object.assign(t, setup);
 
   let made: Tournament;
   if (a.confirm) {
@@ -384,7 +407,9 @@ function changeFormat(club: Club, a: Extract<Action, { type: "changeFormat" }>, 
   if (!t) return fail("notFound");
   if (t.status === "finished") return fail("finished");
   if (hasScores(t)) return fail("hasScores");
-  if (!FORMATS.includes(a.format) || a.format === t.format) return fail("badRequest");
+  const regroup = a.format === "groups" && a.groups !== undefined;
+  if (!FORMATS.includes(a.format) || (a.format === t.format && !regroup)) return fail("badRequest");
+  if (a.placement !== undefined && !PLACEMENTS.includes(a.placement)) return fail("badRules");
 
   const ids = a.order ?? t.playerIds;
   if (!Array.isArray(ids) || ids.length !== t.playerIds.length || new Set(ids).size !== ids.length || !ids.every((id) => t.playerIds.includes(id))) {
@@ -392,13 +417,13 @@ function changeFormat(club: Club, a: Extract<Action, { type: "changeFormat" }>, 
   }
   const pairs = isPairFormat(a.format);
   if (pairs && ids.length % 2 === 1) return fail("oddTeams");
-  const shape = a.format === "groups" ? defaultShape(ids.length / 2) : null;
-  if (a.format === "groups" && !shape) return fail("badGroups");
+  const setup = a.format === "groups" ? groupSetup(ids.length / 2, regroup ? a : (defaultShape(ids.length / 2) ?? {})) : null;
+  if (a.format === "groups" && !setup) return fail("badGroups");
   if (a.format === "knockout" && !KNOCKOUT_PAIRS.includes(ids.length / 2)) return fail("badKnockout");
 
   // Everything that belonged to the old format goes.
-  const { teams: _t, groups: _g, groupCount: _c, qualifiers: _q, placement: _p, ...rest } = t;
-  void [_t, _g, _c, _q, _p];
+  const { teams: _t, groups: _g, groupCount: _c, qualifiers: _q, wildcards: _w, groupGames: _n, placement: _p, ...rest } = t;
+  void [_t, _g, _c, _q, _w, _n, _p];
   const courts = Math.min(t.courts, maxCourts(ids.length, a.format));
   const next: Tournament = {
     ...rest,
@@ -416,13 +441,15 @@ function changeFormat(club: Club, a: Extract<Action, { type: "changeFormat" }>, 
     for (let i = 0; i < ids.length; i += 2) next.teams.push([ids[i], ids[i + 1]]);
   }
   if (t.rules) next.rules = rulesFor(t.rules, a.format);
-  if (isKnockoutFormat(a.format)) next.placement = t.placement ?? "all";
-  if (shape) {
-    next.groupCount = shape.groups;
-    next.qualifiers = shape.qualifiers;
-  }
+  if (isKnockoutFormat(a.format)) next.placement = a.placement ?? t.placement ?? "all";
+  Object.assign(next, setup);
   if (t.invites) {
-    next.changes = [...(t.changes ?? []), { at: env.now(), field: "format" as const, from: t.format, to: a.format }].slice(-MAX_CHANGES);
+    // The same format set up another way is news about the rules.
+    const news =
+      a.format === t.format
+        ? { field: "rules" as const, from: "groups " + setupOf(t), to: "groups " + setupOf(next) }
+        : { field: "format" as const, from: t.format, to: a.format };
+    next.changes = [...(t.changes ?? []), { at: env.now(), ...news }].slice(-MAX_CHANGES);
     if (a.reconfirm) {
       next.status = "pending";
       next.invites = Object.fromEntries(Object.entries(t.invites).map(([id, inv]) => [id, { token: inv.token }]));
@@ -430,6 +457,8 @@ function changeFormat(club: Club, a: Extract<Action, { type: "changeFormat" }>, 
   }
   return { ok: true, club: replace(club, next.status === "pending" ? next : draw(next, env)), id: t.id };
 }
+
+const setupOf = (t: Tournament) => JSON.stringify([t.groupCount, t.qualifiers, t.wildcards ?? 0, t.groupGames ?? "all", t.placement ?? "none"]);
 
 function setRules(club: Club, a: Extract<Action, { type: "setRules" }>, env: Env): Result {
   const t = club.tournaments.find((x) => x.id === a.tournamentId);
@@ -525,9 +554,9 @@ function draw(t: Tournament, env: Env): Tournament {
     out.rounds = teamsSchedule(t.teams ?? [], t.courts, env.rng, env.newId);
     out.plannedRounds = out.rounds.length;
   } else if (t.format === "groups") {
-    const shape = { groups: t.groupCount ?? 1, qualifiers: t.qualifiers ?? 1 };
+    const shape = { groups: t.groupCount ?? 1, qualifiers: t.qualifiers ?? 1, wildcards: t.wildcards };
     out.groups = drawGroups(t.teams ?? [], shape.groups, env.rng);
-    out.rounds = groupsSchedule(out.groups, t.courts, env.rng, env.newId);
+    out.rounds = groupsSchedule(out.groups, t.courts, env.rng, env.newId, t.groupGames);
     out.plannedRounds = out.rounds.length + knockoutRounds(shape);
   } else if (t.format === "knockout") {
     out.rounds = [firstKnockoutRound(t.teams ?? [], t.courts, env.rng, env.newId)];

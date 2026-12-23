@@ -173,10 +173,10 @@ function SlimHeader({ logo, title, facts, label }: { logo: string; title: string
   return (
     <div style={{ height: SIZE.slimHeader, display: "flex", alignItems: "center", gap: 22 }}>
       <Logo src={logo} size={76} />
-      <div style={{ display: "flex", flexDirection: "column", width: 600 }}>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
         <div
           style={{
-            width: 600,
+            width: "100%",
             fontSize: 40,
             fontWeight: 800,
             lineHeight: 1.15,
@@ -188,9 +188,13 @@ function SlimHeader({ logo, title, facts, label }: { logo: string; title: string
         >
           {title}
         </div>
-        {facts && <div style={{ fontSize: 28, fontWeight: 600, color: MUTED, whiteSpace: "nowrap" }}>{facts}</div>}
+        {facts && (
+          <div style={{ width: "100%", fontSize: 28, fontWeight: 600, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {facts}
+          </div>
+        )}
       </div>
-      <div style={{ marginLeft: "auto", fontSize: 34, fontWeight: 800, color: ACCENT }}>{label}</div>
+      <div style={{ marginLeft: "auto", fontSize: 34, fontWeight: 800, color: ACCENT, whiteSpace: "nowrap", flexShrink: 0 }}>{label}</div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { Stepper } from "./parts";
 import { usePadel } from "./PadelProvider";
 import type { Key } from "./i18n.ts";
+import { ordinal } from "./stage.ts";
 import { MINUTES, SET_GAMES, placementOptions, ruleRows, tieOptions, type Play, type RuleRow } from "../core/rules.ts";
 import { LIMITS, type Format, type Placement, type Rules, type Tournament } from "../core/types.ts";
 
@@ -10,7 +11,7 @@ import { LIMITS, type Format, type Placement, type Rules, type Tournament } from
 
 export function useRuleRows() {
   const { t } = usePadel();
-  const say = (r: RuleRow) => t(`rule.v.${r.value}` as Key, { n: r.n ?? 0 });
+  const say = (r: RuleRow) => t(`rule.v.${r.value}` as Key, { n: r.n ?? 0, m: r.m ?? 0, p: r.p ?? 0, place: ordinal(t, r.p ?? 0) });
   return (x: Parameters<typeof ruleRows>[0]) => ruleRows(x).map((r) => ({ key: r.label, label: t(`rule.${r.label}`), value: say(r) }));
 }
 
@@ -53,7 +54,7 @@ const POINTS = [16, 21, 24, 32];
 const TIMES = [15, 20, 25, 30];
 const PLAYS: Exclude<Rules["play"], "free">[] = ["time", "set", "sets", "points"];
 
-function Choice({ on, onPick, children }: { on: boolean; onPick: () => void; children: React.ReactNode }) {
+export function Choice({ on, onPick, children }: { on: boolean; onPick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -69,12 +70,46 @@ function Choice({ on, onPick, children }: { on: boolean; onPick: () => void; chi
   );
 }
 
-function Question({ title, children }: { title: string; children: React.ReactNode }) {
+export function Question({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div role="radiogroup" aria-label={title}>
       <p className="mb-2 text-base font-semibold">{title}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
+  );
+}
+
+/** Whether the places below the final are played for. After groups that go
+    straight to the final it is asked of everyone, not only who lost. */
+export function PlacementQuestion({
+  first,
+  pairs = 0,
+  value,
+  onPick,
+}: {
+  /** Pairs in the first knockout round. */
+  first: number;
+  /** Pairs in the groups, 0 without them. */
+  pairs?: number;
+  value?: Placement;
+  onPick: (p: Placement) => void;
+}) {
+  const { t } = usePadel();
+  const options = placementOptions(first, pairs);
+  if (options.length === 0) return null;
+  // With four pairs, playing for third is already playing for every place.
+  const same = { all: "third", third: "all", none: "none" } as const;
+  const now = value ?? "none";
+  const chosen = options.includes(now) ? now : same[now];
+  const straight = first === 2;
+  return (
+    <Question title={t(straight ? "groups.places" : "rules.losers")}>
+      {options.map((p) => (
+        <Choice key={p} on={chosen === p} onPick={() => onPick(p)}>
+          {t(straight ? `groups.places.${p}` : first === 4 && p === "all" ? "rules.losers.third" : `rules.losers.${p}`)}
+        </Choice>
+      ))}
+    </Question>
   );
 }
 
@@ -85,6 +120,7 @@ export function RulesFields({
   placement,
   onPlacement,
   bracketSize = 0,
+  groupPairs = 0,
 }: {
   format: Format;
   play: Play;
@@ -93,6 +129,8 @@ export function RulesFields({
   onPlacement?: (p: Placement) => void;
   /** Pairs in the first knockout round, 0 without one. */
   bracketSize?: number;
+  /** Pairs in the groups before it, 0 without them. */
+  groupPairs?: number;
 }) {
   const { t } = usePadel();
   const { rules: r, scoring } = play;
@@ -107,9 +145,6 @@ export function RulesFields({
   }
 
   const ties = tieOptions(r.play, format);
-  const options = onPlacement ? placementOptions(bracketSize) : [];
-  // With four pairs, playing for third is already playing for every place.
-  const chosen = bracketSize === 4 && placement === "third" ? "all" : (placement ?? "none");
 
   return (
     <div className="space-y-5">
@@ -178,15 +213,7 @@ export function RulesFields({
           ))}
         </Question>
       )}
-      {options.length > 0 && (
-        <Question title={t("rules.losers")}>
-          {options.map((p) => (
-            <Choice key={p} on={chosen === p} onPick={() => onPlacement?.(p)}>
-              {t(bracketSize === 4 && p === "all" ? "rules.losers.third" : `rules.losers.${p}`)}
-            </Choice>
-          ))}
-        </Question>
-      )}
+      {onPlacement && <PlacementQuestion first={bracketSize} pairs={groupPairs} value={placement} onPick={onPlacement} />}
     </div>
   );
 }

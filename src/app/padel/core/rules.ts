@@ -1,3 +1,4 @@
+import { throughTo } from "./groups.ts";
 import { isKnockoutFormat, type Format, type Placement, type Rules, type Scoring, type Tournament } from "./types.ts";
 
 /* What was agreed before playing: how long a match is, what settles a level
@@ -60,16 +61,28 @@ export function rulesFor(r: Rules, f: Format): Rules {
   return r.tie && !ties.includes(r.tie) ? { ...r, tie: ties[0] } : r;
 }
 
-export type RuleLabel = "match" | "tie" | "third" | "deuce" | "order" | "through" | "losers";
+export type RuleLabel = "match" | "tie" | "third" | "deuce" | "order" | "games" | "through" | "losers" | "places";
 export interface RuleRow {
   label: RuleLabel;
   /** Which sentence, as in i18n's `rule.v.<value>`. */
   value: string;
   n?: number;
+  /** "The top {n} of each group and the {m} best {p}rds". */
+  m?: number;
+  p?: number;
+}
+
+/** Pairs in the first knockout round, known before the draw: 0 without one. */
+export function plannedKoSize(t: Pick<Tournament, "format" | "teams" | "groupCount" | "groups" | "qualifiers" | "wildcards">): number {
+  if (t.format === "knockout") return t.teams?.length ?? 0;
+  if (t.format !== "groups") return 0;
+  return throughTo({ groups: t.groups?.length ?? t.groupCount ?? 0, qualifiers: t.qualifiers ?? 0, wildcards: t.wildcards });
 }
 
 /** The board, line by line. */
-export function ruleRows(t: Pick<Tournament, "format" | "scoring" | "rules" | "placement" | "qualifiers" | "teams" | "groupCount">): RuleRow[] {
+export function ruleRows(
+  t: Pick<Tournament, "format" | "scoring" | "rules" | "placement" | "qualifiers" | "wildcards" | "groupGames" | "teams" | "groups" | "groupCount">,
+): RuleRow[] {
   const r = rulesOf(t);
   const rows: RuleRow[] = [];
   const points = t.scoring.kind === "points" ? t.scoring.total : 0;
@@ -79,18 +92,30 @@ export function ruleRows(t: Pick<Tournament, "format" | "scoring" | "rules" | "p
   else if (points && points % 2 === 0 && isKnockoutFormat(t.format)) rows.push({ label: "tie", value: "points.golden", n: points / 2 });
   if (r.deuce) rows.push({ label: "deuce", value: `deuce.${r.deuce}` });
 
-  if (t.format === "groups") rows.push({ label: "through", value: t.qualifiers === 1 ? "through.one" : "through.many", n: t.qualifiers ?? 2 });
-  else if (t.format === "teams") rows.push({ label: "order", value: "order.wins" });
+  if (t.format === "groups") {
+    const g = t.groupGames ?? "all";
+    if (g !== "all") rows.push({ label: "games", value: g === "twice" ? "games.twice" : "games.n", n: g === "twice" ? 2 : g });
+    const q = t.qualifiers ?? 2;
+    const m = t.wildcards ?? 0;
+    const value = (q === 1 ? "through.one" : "through.many") + (m ? (m === 1 ? ".best" : ".bests") : "");
+    rows.push({ label: "through", value, n: q, ...(m > 0 && { m, p: q + 1 }) });
+  } else if (t.format === "teams") rows.push({ label: "order", value: "order.wins" });
   else if (t.format !== "knockout")
     rows.push({ label: "order", value: r.play === "points" ? "order.points" : r.play === "sets" ? "order.sets" : "order.games" });
-  const first = t.format === "knockout" ? (t.teams?.length ?? 0) : t.format === "groups" ? (t.groupCount ?? 0) * (t.qualifiers ?? 0) : 0;
+  const first = plannedKoSize(t);
   const placement = t.placement ?? "none";
   if (first >= 4 && (t.format === "knockout" || placement !== "none")) {
     rows.push({ label: "losers", value: `losers.${first === 4 && placement === "all" ? "third" : placement}` });
   }
+  if (first === 2 && placement !== "none" && (t.teams?.length ?? 0) >= 4) rows.push({ label: "places", value: `places.${placement}` });
   return rows;
 }
 
 const PLACEMENTS: Placement[] = ["all", "third", "none"];
-/** The choices that differ: with four pairs, third place already covers everyone. */
-export const placementOptions = (first: number): Placement[] => (first < 4 ? [] : first === 4 ? ["all", "none"] : PLACEMENTS);
+/** The choices that differ: with four pairs, third place already covers everyone.
+    After groups (`pairs` in them) that go straight to the final, the other
+    places can be played for as well. */
+export function placementOptions(first: number, pairs = 0): Placement[] {
+  if (first === 2) return pairs >= 6 ? PLACEMENTS : pairs >= 4 ? ["third", "none"] : [];
+  return first < 4 ? [] : first === 4 ? ["all", "none"] : PLACEMENTS;
+}

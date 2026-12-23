@@ -7,9 +7,8 @@ import { Page, Section, Stepper, TopBar } from "../ui/parts";
 import { CreatingOverlay } from "../ui/CreatingOverlay";
 import { RenameSheet } from "../ui/RenameSheet";
 import { IconPencil } from "../ui/art";
-import { koKey } from "../ui/stage.ts";
 import { groupStageRounds, maxCourts, suggestedRounds, teamRounds } from "../core/schedule.ts";
-import { defaultShape, groupShapes, groupSizes, koPlaces, type GroupShape } from "../core/groups.ts";
+import { groupPlan, groupSizes, koPlaces, type GroupChoice } from "../core/groups.ts";
 import { LIMITS, isPairFormat, venueName, type Format, type Placement, type VenueId } from "../core/types.ts";
 import { VenuePicker } from "../ui/VenuePicker";
 import { WhenFields } from "../ui/When";
@@ -17,6 +16,8 @@ import { longDate } from "../core/when.ts";
 import type { Key } from "../ui/i18n.ts";
 import { fold } from "../core/fold.ts";
 import { FORMAT_FAMILIES, formatProblem } from "../ui/formats.ts";
+import { FormatHelp } from "../ui/FormatHelp";
+import { GroupFields } from "../ui/GroupFields";
 import { RulesFields, useRuleRows } from "../ui/Rules";
 import { defaultPlay, rulesFor, type Play } from "../core/rules.ts";
 import { Step } from "./Step";
@@ -53,7 +54,7 @@ export function NewTournament() {
   // its own minimum time before opening it.
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [shapeChoice, setShape] = useState<GroupShape | null>(null);
+  const [groupChoice, setGroupChoice] = useState<GroupChoice>({});
   // "Played before" can switch to fixing names instead of picking players.
   const [editingNames, setEditingNames] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -71,14 +72,11 @@ export function NewTournament() {
 
   const n = players.length;
   const pairs = format !== null && isPairFormat(format);
-  const shapes = format === "groups" && n % 2 === 0 ? groupShapes(n / 2) : [];
-  // The organiser's pick while it still fits the field, the usual one otherwise.
-  const shape =
-    shapes.find((s) => s.groups === shapeChoice?.groups && s.qualifiers === shapeChoice?.qualifiers) ?? (shapes.length ? defaultShape(n / 2) : null);
-  const bracketSize = format === "knockout" ? n / 2 : shape ? shape.groups * shape.qualifiers : 0;
+  const plan = format === "groups" && n % 2 === 0 ? groupPlan(n / 2, groupChoice) : null;
+  const bracketSize = format === "knockout" ? n / 2 : (plan?.first ?? 0);
   // Everyone keeps playing when the finals are the tournament; after a group
   // stage only third place is worth the extra match.
-  const placement = placementChoice ?? (format === "knockout" ? "all" : bracketSize >= 4 ? "third" : "none");
+  const placement = placementChoice ?? (format === "knockout" ? "all" : plan ? "third" : "none");
   const play = playChoice
     ? { ...playChoice, rules: format ? rulesFor(playChoice.rules, format) : playChoice.rules }
     : defaultPlay(format ?? "americano");
@@ -229,11 +227,11 @@ export function NewTournament() {
       name,
       format,
       ...play,
-      ...(bracketSize >= 4 ? { placement } : {}),
+      ...(bracketSize > 0 ? { placement } : {}),
       courts,
       rounds,
       players,
-      ...(format === "groups" && shape ? { groups: shape.groups, qualifiers: shape.qualifiers } : {}),
+      ...(plan ? { ...plan.shape, groupGames: plan.games } : {}),
       venue,
       date,
       time,
@@ -259,10 +257,11 @@ export function NewTournament() {
     if (format === "teams") {
       if (n % 2 === 0) summary = t("new.teamsSummary", { rounds: teamRounds(n / 2, courts) });
     } else if (format === "groups") {
-      if (shape) {
+      if (plan) {
+        const finals = plan.first === 2 && placement !== "none" && n >= 8;
         summary = t("new.groupsSummary", {
-          rounds: groupStageRounds(groupSizes(n / 2, shape.groups), courts),
-          stage: t(`new.koPath.${(shape.groups * shape.qualifiers) as 2 | 4 | 8}`),
+          rounds: groupStageRounds(groupSizes(n / 2, plan.shape.groups), courts, plan.games),
+          stage: t(finals ? "new.koPath.finals" : `new.koPath.${plan.first as 2 | 4 | 8}`),
         });
       }
     } else if (format === "knockout") {
@@ -282,12 +281,13 @@ export function NewTournament() {
   // By the clock, how long the evening is can be told: one slot per time the
   // courts change hands.
   if (summary && play.rules.play === "time" && format) {
-    const ko = (first: number) => koPlaces(first, placement).reduce((sum, r) => sum + Math.ceil((r.places.length * r.ko) / 2 / courts), 0);
+    const ko = (first: number) =>
+      koPlaces(first, placement, plan ? n / 2 : 0).reduce((sum, r) => sum + Math.ceil((r.places.length * r.ko) / 2 / courts), 0);
     const turns =
       format === "knockout"
         ? ko(n / 2)
-        : format === "groups" && shape
-          ? groupStageRounds(groupSizes(n / 2, shape.groups), courts) + ko(bracketSize)
+        : plan
+          ? groupStageRounds(groupSizes(n / 2, plan.shape.groups), courts, plan.games) + ko(bracketSize)
           : format === "teams"
             ? teamRounds(n / 2, courts)
             : rounds;
@@ -297,7 +297,9 @@ export function NewTournament() {
   const todo = t("new.todo");
   const ruleLine = useRuleRows()({ ...play, format: format ?? "americano" })[0].value;
   const rulesValue = [
-    ...(format === "groups" && shape ? [t(shape.groups === 1 ? "new.oneGroupShort" : "new.groupsShort", { n: shape.groups })] : []),
+    ...(plan
+      ? [t(plan.shape.groups === 1 ? "new.oneGroupShort" : "new.groupsShort", { n: plan.shape.groups }), t(`groups.after.${plan.first as 2 | 4 | 8}`)]
+      : []),
     t(courts === 1 ? "new.courtOne" : "new.courtMany", { n: courts }),
     ...(pairs ? [] : [t(rounds === 1 ? "new.roundOne" : "new.roundMany", { n: rounds })]),
     ruleLine,
@@ -341,22 +343,24 @@ export function NewTournament() {
                     <p className="mb-3 text-sm text-pd-muted">{t(family.hint)}</p>
                     <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
                       {family.formats.map((f) => (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={() => {
-                            setFormat(f);
-                            setRounds(null);
-                            advance("format", f);
-                          }}
-                          aria-pressed={format === f}
-                          className={`block w-full rounded-2xl border p-4 text-left ${
-                            format === f ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
-                          }`}
-                        >
-                          <span className={`block text-lg font-bold ${format === f ? "text-pd-accent" : ""}`}>{t(`format.${f}`)}</span>
-                          <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
-                        </button>
+                        <div key={f} className="relative">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormat(f);
+                              setRounds(null);
+                              advance("format", f);
+                            }}
+                            aria-pressed={format === f}
+                            className={`block h-full w-full rounded-2xl border p-4 pr-16 text-left ${
+                              format === f ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
+                            }`}
+                          >
+                            <span className={`block text-lg font-bold ${format === f ? "text-pd-accent" : ""}`}>{t(`format.${f}`)}</span>
+                            <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{t(`format.${f}.desc`)}</span>
+                          </button>
+                          <FormatHelp format={f} title={t(`format.${f}`)} />
+                        </div>
                       ))}
                     </div>
                   </section>
@@ -534,51 +538,10 @@ export function NewTournament() {
                 <p className="text-sm text-pd-muted">{t("new.rulesFirst")}</p>
               ) : (
                 <>
-                  {format === "groups" && shape && (
-                    <Section title={t("new.shape")}>
-                      <div className="space-y-2" role="radiogroup" aria-label={t("new.shape")}>
-                        {shapes.map((s) => {
-                          const on = s.groups === shape.groups && s.qualifiers === shape.qualifiers;
-                          const sizes = groupSizes(n / 2, s.groups);
-                          const split =
-                            s.groups === 1
-                              ? t("new.oneGroup", { n: sizes[0] })
-                              : sizes[0] === sizes[sizes.length - 1]
-                                ? t("new.groupsOf", { g: s.groups, n: sizes[0] })
-                                : t("new.groupsOfUneven", { g: s.groups, a: sizes[sizes.length - 1], b: sizes[0] });
-                          const through =
-                            s.groups === 1
-                              ? t("new.throughSingle", { q: s.qualifiers })
-                              : s.qualifiers === 1
-                                ? t("new.throughOne")
-                                : t("new.throughEach", { q: s.qualifiers });
-                          return (
-                            <button
-                              key={s.groups + "x" + s.qualifiers}
-                              type="button"
-                              role="radio"
-                              aria-checked={on}
-                              onClick={() => setShape(s)}
-                              className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left ${
-                                on ? "border-pd-accent bg-pd-accent/10" : "border-pd-line bg-pd-card"
-                              }`}
-                            >
-                              <span className="min-w-0 flex-1">
-                                <span className={`block text-base font-bold ${on ? "text-pd-accent" : ""}`}>{split}</span>
-                                <span className="mt-0.5 block text-sm leading-snug text-pd-muted">{through}</span>
-                              </span>
-                              <span
-                                className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${
-                                  on ? "bg-pd-ink text-pd-on-ink" : "bg-pd-sunken text-pd-ink2"
-                                }`}
-                              >
-                                {t(koKey(s.groups * s.qualifiers))}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </Section>
+                  {plan && (
+                    <div className="mb-6">
+                      <GroupFields pairs={n / 2} choice={groupChoice} onChoice={setGroupChoice} placement={placement} onPlacement={setPlacement} />
+                    </div>
                   )}
 
                   <div className="mb-6 grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2">
@@ -609,7 +572,8 @@ export function NewTournament() {
                     play={play}
                     onPlay={setPlay}
                     placement={placement}
-                    onPlacement={setPlacement}
+                    // With groups it is asked with them, above.
+                    onPlacement={plan ? undefined : setPlacement}
                     bracketSize={bracketSize}
                   />
                   {next("rules")}

@@ -2,8 +2,8 @@
 
 import { usePadel } from "./PadelProvider";
 import { Place } from "./parts";
-import { feederNames, groupName, slotTitle } from "./stage.ts";
-import { koSize } from "../core/groups.ts";
+import { feederNames, groupName, slotTitle, throughText } from "./stage.ts";
+import { goingThrough, koSize } from "../core/groups.ts";
 import { bracket, placementSlots } from "../core/live.ts";
 import { average, diff, groupTable, isScored, standings } from "../core/standings.ts";
 import { isPairFormat, type Tournament } from "../core/types.ts";
@@ -77,7 +77,7 @@ export function StandingsTable({ tournament: x, nameOf, me }: Props) {
    marked, then the knockout as it stands — played, drawn, or still to come. */
 export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }: Props & { organiser?: boolean }) {
   const { t } = usePadel();
-  const q = x.qualifiers ?? 0;
+  const on = goingThrough(x);
   const first = koSize(x);
   const grouped = x.format === "groups";
   // Each round's way to the final, then the matches for the other places.
@@ -111,7 +111,7 @@ export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }
                     </thead>
                     <tbody className="divide-y divide-pd-line">
                       {groupTable(x, g).map((l, i) => {
-                        const through = i < q;
+                        const through = on.has(l.key);
                         return (
                           <tr key={l.key} className={isMe(l.ids, me) ? "bg-pd-accent-soft" : through ? "bg-pd-accent/[0.05]" : ""}>
                             <td className="relative py-3 pl-3">
@@ -136,7 +136,7 @@ export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }
           </div>
           <p className="mt-2 text-xs text-pd-muted">
             <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-pd-accent align-middle" aria-hidden />
-            {q === 1 ? t("t.throughOne") : t("t.through", { q })} {t("legend.table")}
+            {throughText(t, x)} {t("legend.table")}
           </p>
         </>
       )}
@@ -176,17 +176,14 @@ export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }
                 </ul>
               ) : (
                 <ul className="space-y-2">
-                  {i === 0 ? (
-                    <li className="rounded-xl border border-dashed border-pd-line px-4 py-3 text-sm text-pd-muted">{t("t.koWaitGroups")}</li>
-                  ) : (
-                    slots.map((s) => (
-                      <li key={s.index} className="space-y-1 rounded-xl border border-dashed border-pd-line px-4 py-3 text-sm text-pd-muted">
-                        {feederNames(t, s).map((name) => (
-                          <p key={name}>{name}</p>
-                        ))}
-                      </li>
-                    ))
-                  )}
+                  {slots.map((s) => (
+                    <li key={s.index} className="space-y-1 rounded-xl border border-dashed border-pd-line px-4 py-3 text-sm text-pd-muted">
+                      {feederNames(t, s).map((name, k) => (
+                        <p key={k}>{name}</p>
+                      ))}
+                    </li>
+                  ))}
+                  {i === 0 && grouped && <li className="text-sm text-pd-muted">{t("t.koWaitGroups")}</li>}
                 </ul>
               )}
             </li>

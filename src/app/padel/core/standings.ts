@@ -131,12 +131,15 @@ export function groupTable(t: Tournament, g: number): Line[] {
   }
   const drawOrder = new Map(teams.map((p, i) => [teamKey(p), i]));
   const headToHead = (x: Line, y: Line) => {
-    const m = matches.find(
-      (m) => (teamKey(m.a) === x.key && teamKey(m.b) === y.key) || (teamKey(m.a) === y.key && teamKey(m.b) === x.key),
-    );
-    const w = m && winnerOf(m);
-    if (!m || !w) return 0;
-    return teamKey(w === "a" ? m.a : m.b) === x.key ? -1 : 1;
+    // They may have met twice, so it is whoever won more of them.
+    let ahead = 0;
+    for (const m of matches) {
+      const [a, b] = [teamKey(m.a), teamKey(m.b)];
+      if (!(a === x.key && b === y.key) && !(a === y.key && b === x.key)) continue;
+      const w = winnerOf(m);
+      if (w) ahead += (w === "a" ? a : b) === x.key ? 1 : -1;
+    }
+    return -ahead;
   };
   return [...lines.values()].sort(
     (x, y) =>
@@ -146,6 +149,13 @@ export function groupTable(t: Tournament, g: number): Line[] {
       headToHead(x, y) ||
       (drawOrder.get(x.key) ?? 0) - (drawOrder.get(y.key) ?? 0),
   );
+}
+
+/** Orders pairs from different groups, best first: wins, difference and points
+    won, each per match, since one group may have played more than another. */
+export function bestRecord(x: Line, y: Line): number {
+  const per = (n: number, l: Line) => (l.played ? n / l.played : 0);
+  return per(y.won, y) - per(x.won, x) || per(diff(y), y) - per(diff(x), x) || average(y) - average(x);
 }
 
 /** Final order of a tournament that ends in a knockout. Every knockout match

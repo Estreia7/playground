@@ -31,7 +31,6 @@ import {
   undrawn,
   type Leader,
   type LiveSnapshot,
-  type Seed,
   type Slot,
 } from "../core/live.ts";
 import {
@@ -42,9 +41,9 @@ import {
   type Round,
   type Tournament,
 } from "../core/types.ts";
-import { groupName, koKey, feederNames, matchTitle, slotTitle } from "../ui/stage.ts";
+import { groupName, koKey, feederNames, matchTitle, seedName, slotTitle, throughText } from "../ui/stage.ts";
 import { useRuleRows } from "../ui/Rules";
-import { koSize } from "../core/groups.ts";
+import { goingThrough, koSize, type Seed } from "../core/groups.ts";
 import type { Key } from "../ui/i18n.ts";
 import { CircularGallery } from "@/components/ui/circular-gallery";
 
@@ -296,6 +295,29 @@ function Board({
   const biggestGroup = Math.max(0, ...(x.groups ?? []).map((g) => g.length));
   const lines = groupsFmt ? 0 : standings(x).lines.length;
 
+  const placesPage = (others: Slot[]): PageDef => ({
+        key: "places",
+        label: t("live.places"),
+        body: (
+          <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
+            <Column>
+              <section>
+                <Heading>{t("live.places")}</Heading>
+                <div className="grid grid-cols-2 gap-x-[1.4em] gap-y-[1em]">
+                  {others.map((s) => (
+                    <PlaceMatch key={`${s.ko}-${s.place}-${s.index}`} slot={s} nameOf={nameOf} fresh={freshSet} />
+                  ))}
+                </div>
+              </section>
+            </Column>
+            <Column>
+              {court}
+              {fitHighlights}
+            </Column>
+          </div>
+        ),
+      });
+
   // What goes on screen, and whether it takes one page or two.
   const pages: PageDef[] = [];
   if (x.format === "knockout") {
@@ -319,31 +341,13 @@ function Board({
       ),
     });
     if (apart)
-      pages.push({
-        key: "places",
-        label: t("live.places"),
-        body: (
-          <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
-            <Column>
-              <section>
-                <Heading>{t("live.places")}</Heading>
-                <div className="grid grid-cols-2 gap-x-[1.4em] gap-y-[1em]">
-                  {others.map((s) => (
-                    <PlaceMatch key={`${s.ko}-${s.place}-${s.index}`} slot={s} nameOf={nameOf} fresh={freshSet} />
-                  ))}
-                </div>
-              </section>
-            </Column>
-            <Column>
-              {court}
-              {fitHighlights}
-            </Column>
-          </div>
-        ),
-      });
+      pages.push(placesPage(others));
   } else if (groupsFmt) {
     const groupsBlock = <GroupTables x={x} nameOf={nameOf} />;
-    const bracketBlock = <Bracket x={x} nameOf={nameOf} fresh={freshSet} />;
+    // Straight finals for every place: past two they take a page of their own.
+    const others = placementSlots(x);
+    const apart = others.length > 2;
+    const bracketBlock = <Bracket x={x} nameOf={nameOf} fresh={freshSet} places={!apart} />;
     if ((x.groups?.length ?? 0) <= 2 && firstKo <= 4 && biggestGroup <= 6) {
       pages.push({
         key: "all",
@@ -390,6 +394,7 @@ function Board({
       // Once the knockout is under way it is what people want to see first.
       pages.push(...(koStarted ? [koPage, groupsPage] : [groupsPage, koPage]));
     }
+    if (apart) pages.push(placesPage(others));
   } else {
     const big = lines > 12 || x.courts > 3;
     const table = <Standings x={x} nameOf={nameOf} split={lines > 12} />;
@@ -1005,15 +1010,15 @@ function CourtCard({
 /** Groups format: one compact table per group, the pairs going through marked. */
 function GroupTables({ x, nameOf }: { x: Tournament; nameOf: NameOf }) {
   const { t } = usePadel();
-  const q = x.qualifiers ?? 0;
+  const on = goingThrough(x);
   const groups = x.groups ?? [];
   return (
     <section className="min-h-0">
-      <Heading aside={q === 1 ? t("t.throughOne") : t("t.through", { q })}>
+      <Heading aside={throughText(t, x)}>
         {t("t.groupStage")}
       </Heading>
       <div
-        className={`grid gap-[1em] ${groups.length > 2 ? "lg:grid-cols-2" : ""}`}
+        className={`grid gap-[1em] ${groups.length > 4 ? "lg:grid-cols-3" : groups.length > 2 ? "lg:grid-cols-2" : ""}`}
       >
         {groups.map((_, g) => (
           <table
@@ -1050,7 +1055,7 @@ function GroupTables({ x, nameOf }: { x: Tournament; nameOf: NameOf }) {
             </thead>
             <tbody>
               {groupTable(x, g).map((l, i) => {
-                const through = i < q;
+                const through = on.has(l.key);
                 return (
                   <tr key={l.key} className="border-t border-[var(--lv-rule)]">
                     <td className="py-[0.4em] pl-[0.7em]">
@@ -1415,14 +1420,8 @@ function BracketMatch({
   fresh: boolean;
   big?: boolean;
 }) {
-  const { t, lang } = usePadel();
+  const { t } = usePadel();
   const m = slot.match;
-  const seedLabel = (s: Seed) =>
-    t("live.seed", {
-      place: s.place,
-      suffix: lang === "en" ? (["st", "nd", "rd"][s.place - 1] ?? "th") : "",
-      group: String.fromCharCode(65 + s.group),
-    });
 
   const row = (
     content: React.ReactNode,
@@ -1466,7 +1465,7 @@ function BracketMatch({
     const seed = (s: Seed) => (
       <>
         <span className="lv-num mr-[0.5em] font-semibold text-pd-ink">
-          {seedLabel(s)}
+          {seedName(t, s)}
         </span>
         <span className="text-[var(--lv-muted)]">
           {s.holder ? sideNames(s.holder as Pair, nameOf) : ""}

@@ -14,6 +14,10 @@ export const isKnockoutFormat = (f: Format) => f === "groups" || f === "knockout
     semi-finalists (for third place), or everyone, down to the last place. */
 export type Placement = "none" | "third" | "all";
 
+/** How many group matches each pair plays: that many, one against every other
+    pair in the group, or two against each. */
+export type GroupGames = number | "all" | "twice";
+
 /** What was agreed about each match. See rules.ts. */
 export interface Rules {
   play: "points" | "time" | "set" | "sets" | "free";
@@ -123,6 +127,11 @@ export interface Tournament {
   groups?: Pair[][];
   /** "groups" format: how many pairs from each group go through. */
   qualifiers?: number;
+  /** "groups" format: how many more go through, the best of those placed just
+      below. Three groups need one to fill the semi-finals. Missing means none. */
+  wildcards?: number;
+  /** "groups" format. Missing means "all". */
+  groupGames?: GroupGames;
   /** How many rounds the organiser asked for. Americano and teams schedules
       are drawn up front; Mexicano draws one round at a time up to this; for
       groups it is the group rounds plus the knockout rounds to come. */

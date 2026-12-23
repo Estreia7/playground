@@ -13,6 +13,9 @@ import { usePadel } from "./PadelProvider";
    It is drawn at the top of the app, not where it is written: inside a sticky
    card it would be stuck in that card's layer, under whatever comes later. */
 
+/** Open sheets, the one on top last: only that one answers Escape. */
+const open: object[] = [];
+
 export function Sheet({
   title,
   onClose,
@@ -37,8 +40,15 @@ export function Sheet({
     return () => back?.focus?.();
   }, []);
 
+  const self = useRef({});
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = self.current;
+    open.push(me);
+    return () => void open.splice(open.indexOf(me), 1);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && open.at(-1) === self.current && onClose();
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
