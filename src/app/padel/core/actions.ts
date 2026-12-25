@@ -1,16 +1,17 @@
-import { LIMITS, VENUES, isKnockoutFormat, isPairFormat } from "./types.ts";
+import { LIMITS, VENUES, drawsItself, isKnockoutFormat, isPairFormat } from "./types.ts";
 import type { Change, Club, Format, GroupGames, Invite, Pair, Placement, Player, Rules, Scoring, Tournament, VenueId } from "./types.ts";
-import { KNOCKOUT_PAIRS, defaultShape, drawGroups, firstKnockoutRound, gameOptions, knockoutRounds, refreshBracket, validShape, type GroupShape } from "./groups.ts";
 import {
-  americanoSchedule,
-  groupsSchedule,
-  maxCourts,
-  mexicanoRound,
-  shuffle,
-  suggestedRounds,
-  teamsSchedule,
-  type Rng,
-} from "./schedule.ts";
+  KNOCKOUT_PAIRS,
+  defaultShape,
+  drawGroups,
+  firstKnockoutRound,
+  gameOptions,
+  knockoutRounds,
+  refreshBracket,
+  validShape,
+  type GroupShape,
+} from "./groups.ts";
+import { americanoSchedule, groupsSchedule, maxCourts, mexicanoRound, shuffle, suggestedRounds, teamsSchedule, type Rng } from "./schedule.ts";
 import { rulesFor, rulesOf, validRules } from "./rules.ts";
 import { hasScores, isScored, roundComplete, standings } from "./standings.ts";
 import { validDate, validTime } from "./when.ts";
@@ -88,6 +89,11 @@ export type Action =
       wildcards?: number;
       groupGames?: GroupGames;
     }
+  /** Other pairs, before any score: the same players in the order that makes
+      them. Matches already drawn are thrown away, to be drawn when ready. */
+  | { type: "setPairs"; tournamentId: string; order: string[] }
+  /** Whether the last yes draws the matches, or they wait for the organiser. */
+  | { type: "setAutoDraw"; tournamentId: string; on: boolean }
   /** Throws the draw away and goes back to waiting for the players. */
   | { type: "undoDraw"; tournamentId: string }
   /** Someone drops out and `name` comes in, before any score. For a tournament
@@ -141,8 +147,7 @@ export interface Env {
 
 const fail = (error: ErrorCode): Result => ({ ok: false, error });
 
-export const cleanName = (s: unknown) =>
-  typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, LIMITS.maxNameLength) : "";
+export const cleanName = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, LIMITS.maxNameLength) : "");
 
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
 
@@ -176,9 +181,7 @@ export function apply(club: Club, action: Action, env: Env): Result {
       if (!t) return fail("notFound");
       if (t.status === "pending") return fail("pending");
       const next: Tournament =
-        action.type === "finish"
-          ? { ...t, status: "finished", finishedAt: env.now() }
-          : { ...t, status: "active", finishedAt: undefined };
+        action.type === "finish" ? { ...t, status: "finished", finishedAt: env.now() } : { ...t, status: "active", finishedAt: undefined };
       return { ok: true, club: replace(club, next) };
     }
     case "setLive": {
@@ -234,6 +237,15 @@ export function apply(club: Club, action: Action, env: Env): Result {
       return editTournament(club, action, env);
     case "changeFormat":
       return changeFormat(club, action, env);
+    case "setPairs":
+      return setPairs(club, action, env);
+    case "setAutoDraw": {
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t) return fail("notFound");
+      if (t.status !== "pending") return fail("notPending");
+      if (typeof action.on !== "boolean") return fail("badRequest");
+      return { ok: true, club: replace(club, { ...t, autoDraw: action.on }), id: t.id };
+    }
     case "undoDraw": {
       const t = club.tournaments.find((x) => x.id === action.tournamentId);
       if (!t) return fail("notFound");
@@ -399,6 +411,9 @@ function editTournament(club: Club, a: Extract<Action, { type: "editTournament" 
   return { ok: true, club: replace(club, next), id: t.id };
 }
 
+const samePlayers = (ids: unknown, players: readonly string[]) =>
+  Array.isArray(ids) && ids.length === players.length && new Set(ids).size === ids.length && ids.every((id) => players.includes(id));
+
 /** Changes the format of a tournament nobody has scored in yet. What was
     drawn no longer means anything, so it is drawn again, unless it is still
     waiting for its players or they are asked to confirm once more. */
@@ -412,9 +427,7 @@ function changeFormat(club: Club, a: Extract<Action, { type: "changeFormat" }>, 
   if (a.placement !== undefined && !PLACEMENTS.includes(a.placement)) return fail("badRules");
 
   const ids = a.order ?? t.playerIds;
-  if (!Array.isArray(ids) || ids.length !== t.playerIds.length || new Set(ids).size !== ids.length || !ids.every((id) => t.playerIds.includes(id))) {
-    return fail("badRequest");
-  }
+  if (!samePlayers(ids, t.playerIds)) return fail("badRequest");
   const pairs = isPairFormat(a.format);
   if (pairs && ids.length % 2 === 1) return fail("oddTeams");
   const setup = a.format === "groups" ? groupSetup(ids.length / 2, regroup ? a : (defaultShape(ids.length / 2) ?? {})) : null;
@@ -489,6 +502,37 @@ function setRules(club: Club, a: Extract<Action, { type: "setRules" }>, env: Env
 function undrawn(t: Tournament): Tournament {
   const { groups, ...rest } = t;
   return { ...rest, status: "pending", rounds: [], ...(groups && { groupCount: t.groupCount ?? groups.length }) };
+}
+
+/** Who plays with whom, whatever the order. */
+const pairsKey = (teams: readonly Pair[]) => JSON.stringify(teams.map((p) => [...p].sort().join("+")).sort());
+
+function setPairs(club: Club, a: Extract<Action, { type: "setPairs" }>, env: Env): Result {
+  const t = club.tournaments.find((x) => x.id === a.tournamentId);
+  if (!t) return fail("notFound");
+  if (t.status === "finished") return fail("finished");
+  if (hasScores(t)) return fail("drawLocked");
+  const ids = a.order;
+  if (!isPairFormat(t.format) || !t.teams || !samePlayers(ids, t.playerIds)) return fail("badRequest");
+
+  const teams: Pair[] = [];
+  for (let i = 0; i < ids.length; i += 2) teams.push([ids[i], ids[i + 1]]);
+  const [from, to] = [pairsKey(t.teams), pairsKey(teams)];
+  // The same people together: only the order may differ, so the draw stands.
+  if (from === to) return { ok: true, club: replace(club, { ...t, playerIds: [...ids], teams }), id: t.id };
+
+  let next: Tournament = { ...t, playerIds: [...ids], teams };
+  if (t.invites) {
+    // Trying a few pairings in a row is one piece of news, not five.
+    const before = t.changes ?? [];
+    const last = before.at(-1);
+    const again = last?.field === "pairs";
+    const change: Change = { at: env.now(), field: "pairs", from: again ? last.from : from, to };
+    next.changes = [...(again ? before.slice(0, -1) : before), change].slice(-MAX_CHANGES);
+  }
+  // Without invites there is no waiting page to go back to.
+  if (t.status === "active") next = t.invites ? undrawn(next) : draw(undrawn(next), env);
+  return { ok: true, club: replace(club, next), id: t.id };
 }
 
 function replacePlayer(club: Club, a: Extract<Action, { type: "replacePlayer" }>, env: Env): Result {
@@ -570,9 +614,9 @@ function draw(t: Tournament, env: Env): Tournament {
 }
 
 /** Saves a changed tournament; if it was waiting and everyone has now said
-    yes, the draw happens in the same save. */
+    yes, the draw happens in the same save, unless the organiser makes it. */
 function settle(club: Club, t: Tournament, env: Env): Result {
-  const everyone = t.status === "pending" && t.invites && t.playerIds.every((id) => t.invites?.[id]?.acceptedAt);
+  const everyone = t.status === "pending" && drawsItself(t) && t.invites && t.playerIds.every((id) => t.invites?.[id]?.acceptedAt);
   return { ok: true, club: replace(club, everyone ? draw(t, env) : t), id: t.id };
 }
 

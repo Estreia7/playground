@@ -261,6 +261,15 @@ export function IconPeople(p: IconProps) {
   );
 }
 
+export function IconShuffle(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <path d="M3.5 7h3.2c1.6 0 3 .8 3.9 2.1l2.8 5.8c.9 1.3 2.3 2.1 3.9 2.1h3.2M3.5 17h3.2c1.4 0 2.6-.6 3.5-1.6M13.8 8.6c.9-1 2.1-1.6 3.5-1.6h3.2" />
+      <path d="m18 4.2 2.8 2.8L18 9.8M18 14.2l2.8 2.8-2.8 2.8" />
+    </Icon>
+  );
+}
+
 export function IconPhone(p: IconProps) {
   return (
     <Icon {...p}>

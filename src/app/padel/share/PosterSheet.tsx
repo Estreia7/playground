@@ -7,11 +7,21 @@ import { IconCopy, IconDownload, IconShare } from "../ui/art";
 import { longDate } from "../core/when.ts";
 import { venueName, type Tournament } from "../core/types.ts";
 
-/* The poster of who has confirmed, ready to copy into the group chat, and the
+/* A poster for the group chat: who has confirmed, or the pairs. It is ready to copy into the group chat, and the
    same list as plain text. The picture is fetched when the sheet opens, and
    again if someone confirms meanwhile, so a tap on "Copy" is instant. */
 
-export function PosterSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
+export function PosterSheet({
+  tournament: x,
+  kind = "confirmed",
+  onClose,
+}: {
+  tournament: Tournament;
+  kind?: "confirmed" | "pairs";
+  onClose: () => void;
+}) {
+  const pairs = kind === "pairs";
+  const name = pairs ? "padel-duplas.png" : "padel-confirmados.png";
   const { t, lang, nameOf } = usePadel();
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -20,13 +30,13 @@ export function PosterSheet({ tournament: x, onClose }: { tournament: Tournament
   const said = x.playerIds.map((id) => ({ id, yes: !!x.invites?.[id]?.acceptedAt }));
   const yes = said.filter((p) => p.yes).length;
   // Anything the poster shows; a change fetches it again.
-  const version = JSON.stringify([x.name, x.date, x.time, x.venue, said]);
+  const version = JSON.stringify([x.name, x.date, x.time, x.venue, pairs ? x.teams : said]);
 
   useEffect(() => {
     const ctl = new AbortController();
     let url = "";
     setFailed(false);
-    fetch(`/api/padel/poster/${x.id}?lang=${lang}`, { cache: "no-store", signal: ctl.signal })
+    fetch(`/api/padel/${pairs ? "pairs" : "poster"}/${x.id}?lang=${lang}`, { cache: "no-store", signal: ctl.signal })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
       .then((blob) => {
         if (ctl.signal.aborted) return;
@@ -38,16 +48,16 @@ export function PosterSheet({ tournament: x, onClose }: { tournament: Tournament
       ctl.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [x.id, lang, version]);
+  }, [x.id, lang, version, pairs]);
 
-  const file = image && new File([image.blob], "padel-confirmados.png", { type: "image/png" });
+  const file = image && new File([image.blob], name, { type: "image/png" });
   const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
 
   function save() {
     if (!image) return;
     const a = document.createElement("a");
     a.href = image.url;
-    a.download = "padel-confirmados.png";
+    a.download = name;
     a.click();
   }
 
@@ -69,15 +79,14 @@ export function PosterSheet({ tournament: x, onClose }: { tournament: Tournament
   async function copyText() {
     const when = [x.date && longDate(x.date, lang), x.time, venueName(x.venue)].filter(Boolean).join(", ");
     const lines = [...said].sort((a, b) => Number(b.yes) - Number(a.yes)).map((p) => `${p.yes ? "✅" : "⏳"} ${nameOf(p.id)}`);
-    const text = [
-      `*${x.name}*`,
-      when,
-      "",
+    const together = (x.teams ?? []).map((p, i) => `${i + 1}. ${p.map(nameOf).join(" + ")}`);
+    const text = [`*${x.name}*`, when, "", ...(pairs ? [`${t("pairs.title")}:`, ...together] : [])];
+    const answers = [
       `${t("poster.count", { n: yes, total: said.length })} ${t(yes === 1 ? "poster.countLabelOne" : "poster.countLabel")}:`,
       ...lines,
     ];
     try {
-      await navigator.clipboard.writeText(text.filter((l, i) => l || i === 2).join("\n"));
+      await navigator.clipboard.writeText((pairs ? text : [...text, ...answers]).filter((l, i) => l || i === 2).join("\n"));
       setNotice(t("poster.textCopied"));
     } catch {
       setNotice(t("err.server"));
@@ -96,14 +105,14 @@ export function PosterSheet({ tournament: x, onClose }: { tournament: Tournament
   const secondary =
     "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-pd-line bg-pd-card px-3 text-sm font-semibold text-pd-ink active:bg-pd-sunken disabled:opacity-50";
   return (
-    <Sheet title={t("poster.title")} onClose={onClose} tall>
-      <p className="text-sm leading-snug text-pd-muted">{t("poster.hint")}</p>
+    <Sheet title={t(pairs ? "pairs.title" : "poster.title")} onClose={onClose} tall>
+      <p className="text-sm leading-snug text-pd-muted">{t(pairs ? "pairs.hint" : "poster.hint")}</p>
       <div className="my-4 flex h-[min(52dvh,32rem)] items-center justify-center rounded-2xl bg-pd-sunken p-3">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element -- a blob, already fetched
           <img
             src={image.url}
-            alt={t("poster.alt", { n: yes, total: said.length })}
+            alt={pairs ? t("pairs.alt", { n: x.teams?.length ?? 0 }) : t("poster.alt", { n: yes, total: said.length })}
             className="max-h-full max-w-full rounded-lg shadow-[0_12px_28px_-14px_rgba(22,24,29,0.5)]"
           />
         ) : (

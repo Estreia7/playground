@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { errorText, usePadel } from "./PadelProvider";
 import { Sheet } from "./Sheet";
+import { PairsEditor } from "./PairsEditor";
 import { FormatHelp } from "./FormatHelp";
 import { GroupFields } from "./GroupFields";
 import { FORMAT_FAMILIES, formatProblem } from "./formats.ts";
@@ -14,7 +15,7 @@ import { isPairFormat, type Format, type Placement, type Tournament } from "../c
    thrown away, so it says so and always asks before doing it. */
 
 export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament; onClose: () => void }) {
-  const { t, act, nameOf } = usePadel();
+  const { t, act } = usePadel();
   const [format, setFormat] = useState<Format | null>(null);
   // Groups can be set up another way without leaving the format.
   const [groups, setGroups] = useState<GroupChoice>(
@@ -22,7 +23,6 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
   );
   const [placement, setPlacement] = useState<Placement>(x.format === "groups" ? (x.placement ?? "none") : "third");
   const [order, setOrder] = useState(x.playerIds);
-  const [held, setHeld] = useState<number | null>(null);
   const [reconfirm, setReconfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -37,24 +37,6 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
     const why = formatProblem(f, n);
     return why ? t(why) : "";
   };
-
-  function shuffle() {
-    const out = order.slice();
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    setOrder(out);
-    setHeld(null);
-  }
-
-  function tap(i: number) {
-    if (held === null) return setHeld(i);
-    const out = order.slice();
-    [out[held], out[i]] = [out[i], out[held]];
-    setOrder(out);
-    setHeld(null);
-  }
 
   async function save() {
     if (!format) return;
@@ -121,33 +103,7 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
 
       {format && isPairFormat(format) && (
         <div className="mt-5">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="text-sm leading-snug text-pd-muted">{t("format.swap")}</p>
-            <button
-              type="button"
-              onClick={shuffle}
-              className="min-h-11 shrink-0 rounded-xl bg-pd-sunken px-3 text-sm font-semibold active:bg-pd-line-strong"
-            >
-              {t("new.shuffleTeams")}
-            </button>
-          </div>
-          <ol className="space-y-2">
-            {Array.from({ length: n / 2 }, (_, p) => (
-              <li key={p} className="grid grid-cols-2 gap-2" aria-label={t("new.team", { n: p + 1 })}>
-                {[p * 2, p * 2 + 1].map((i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    aria-pressed={held === i}
-                    onClick={() => tap(i)}
-                    className={`min-h-12 truncate rounded-xl border px-3 text-left font-semibold ${held === i ? "border-pd-accent bg-pd-accent/10 text-pd-accent" : "border-pd-line bg-pd-card"}`}
-                  >
-                    {nameOf(order[i])}
-                  </button>
-                ))}
-              </li>
-            ))}
-          </ol>
+          <PairsEditor order={order} onOrder={setOrder} />
         </div>
       )}
 

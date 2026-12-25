@@ -16,6 +16,7 @@ import { isKnockoutFormat, type Match, type Round, type Tournament } from "../..
 import { groupName, koKey, matchTitle, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
 import { Confirmations } from "./Confirmations";
+import { PairsBar } from "./PairsBar";
 import { ReplaceSheet } from "./ReplaceSheet";
 import { PendingView } from "./PendingView";
 import { EditableDetails } from "../../ui/EditTournament";
@@ -241,6 +242,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
               )}
 
               {(wide || tab === "games") && !finished && x.invites && <Confirmations tournament={x} />}
+              {(wide || tab === "games") && (finished || !x.invites) && <PairsBar tournament={x} className="mb-4" />}
 
               {wide || tab === "games" ? <RoundView tournament={x} round={round} totalRounds={totalRounds} onEdit={setEditing} /> : table}
 

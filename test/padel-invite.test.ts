@@ -322,8 +322,11 @@ test("replacing a player redraws, waits or keeps the draw, in every format", () 
       if (then === "keep") assert.deepEqual(x.rounds.map((r) => r.matches.map((m) => m.id)), t.rounds.map((r) => r.matches.map((m) => m.id)));
       if (then === "wait") {
         assert.equal(x.rounds.length, 0);
-        // The newcomer was the only one missing: their yes makes the new draw.
-        const again = run(club, { type: "acceptInvite", token: x.invites![into].token }).tournaments[0];
+        // The newcomer was the only one missing: their yes makes the new draw,
+        // except with fixed pairs, which the organiser settles first.
+        const yes = run(club, { type: "acceptInvite", token: x.invites![into].token });
+        assert.equal(yes.tournaments[0].status, x.teams ? "pending" : "active");
+        const again = (x.teams ? run(yes, { type: "drawNow", tournamentId: x.id }) : yes).tournaments[0];
         assert.deepEqual([again.status, again.draws, again.groups?.length], ["active", 2, format === "groups" ? 1 : undefined]);
       }
     }
@@ -349,4 +352,63 @@ test("going back to the confirmations keeps them; results lock both ways", () =>
 test("two players replaced are two pieces of news", () => {
   const c = (at: string, from: string, to: string) => ({ at, field: "player" as const, from, to });
   assert.equal(netChanges([c("1", "Ana", "Eva"), c("2", "Rui", "Gil")]).length, 2);
+});
+
+/* ── the pairs ───────────────────────────────────────────────── */
+
+const everyoneIn = (club: Club) => {
+  const t = club.tournaments[0];
+  for (const playerId of t.playerIds) club = run(club, { type: "setConfirmed", tournamentId: t.id, playerId, on: true });
+  return club;
+};
+
+test("fixed pairs wait for the organiser once everyone is in, unless told otherwise", () => {
+  const waiting = everyoneIn(create({ format: "teams" }));
+  assert.equal(waiting.tournaments[0].status, "pending");
+  let auto = create({ format: "teams" });
+  auto = run(auto, { type: "setAutoDraw", tournamentId: auto.tournaments[0].id, on: true });
+  assert.equal(everyoneIn(auto).tournaments[0].status, "active");
+  assert.equal(everyoneIn(create()).tournaments[0].status, "active");
+  assert.deepEqual(apply(everyoneIn(auto), { type: "setAutoDraw", tournamentId: auto.tournaments[0].id, on: false }, e), { ok: false, error: "notPending" });
+});
+
+test("the pairs change after everyone confirmed, and the draw uses them", () => {
+  let club = everyoneIn(create({ format: "teams" }));
+  const t = club.tournaments[0];
+  const [a, b, c, d] = t.playerIds;
+  club = run(club, { type: "setPairs", tournamentId: t.id, order: [a, c, b, d] });
+  const x = club.tournaments[0];
+  assert.deepEqual(x.teams, [[a, c], [b, d]]);
+  assert.ok(x.playerIds.every((id) => x.invites![id].acceptedAt));
+  // A second try is the same news; back to where it started is none.
+  club = run(club, { type: "setPairs", tournamentId: t.id, order: [a, d, b, c] });
+  assert.equal(club.tournaments[0].changes!.length, 1);
+  assert.equal(netChanges(club.tournaments[0].changes!).length, 1);
+  const home = run(club, { type: "setPairs", tournamentId: t.id, order: [d, c, b, a] }).tournaments[0];
+  assert.equal(netChanges(home.changes!).length, 0);
+
+  club = run(club, { type: "drawNow", tournamentId: t.id });
+  const sides = club.tournaments[0].rounds.flatMap((r) => r.matches.flatMap((m) => [m.a, m.b])).map((s) => [...s].sort().join());
+  assert.deepEqual(new Set(sides), new Set([[a, d].sort().join(), [b, c].sort().join()]));
+});
+
+test("changing the pairs undoes the draw, or draws again without invites; results lock it", () => {
+  for (const confirm of [true, false]) {
+    let club = create({ format: "teams", confirm });
+    const id = club.tournaments[0].id;
+    if (confirm) club = run(club, { type: "drawNow", tournamentId: id });
+    const [a, b, c, d] = club.tournaments[0].playerIds;
+    // The same pairs in another order: the draw stands.
+    assert.equal(run(club, { type: "setPairs", tournamentId: id, order: [d, c, a, b] }).tournaments[0].draws, club.tournaments[0].draws);
+    const x = run(club, { type: "setPairs", tournamentId: id, order: [a, c, b, d] }).tournaments[0];
+    assert.equal(x.status, confirm ? "pending" : "active");
+    assert.equal(x.rounds.length > 0, !confirm);
+    for (const order of [[a, b, c], [a, a, b, c], [a, b, c, "x"]])
+      assert.deepEqual(apply(club, { type: "setPairs", tournamentId: id, order }, e), { ok: false, error: "badRequest" });
+    const scored = structuredClone(club);
+    Object.assign(scored.tournaments[0].rounds[0].matches[0], { scoreA: 14, scoreB: 10 });
+    assert.deepEqual(apply(scored, { type: "setPairs", tournamentId: id, order: [a, c, b, d] }, e), { ok: false, error: "drawLocked" });
+  }
+  const solo = create();
+  assert.deepEqual(apply(solo, { type: "setPairs", tournamentId: solo.tournaments[0].id, order: solo.tournaments[0].playerIds }, e), { ok: false, error: "badRequest" });
 });

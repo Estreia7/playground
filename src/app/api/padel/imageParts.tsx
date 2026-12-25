@@ -1,5 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
+import sharp from "sharp";
+import { readPhoto } from "./photos.ts";
 import { IMAGE_WIDTH, PAD, SIZE } from "../../padel/share/paginate.ts";
 import type { Key, Lang } from "../../padel/ui/i18n.ts";
 import { venueName, type Tournament } from "../../padel/core/types.ts";
@@ -54,6 +56,14 @@ export function loadAssets(): Promise<Assets> {
     });
   }
   return assets;
+}
+
+/** A player's photo in a format the image renderer reads. */
+export async function face(id: string | undefined): Promise<string | null> {
+  const webp = id ? await readPhoto(id) : null;
+  if (!webp) return null;
+  const png = await sharp(webp).resize(160, 160).png().toBuffer();
+  return "data:image/png;base64," + png.toString("base64");
 }
 
 export function Logo({ src, size }: { src: string; size: number }) {

@@ -6,18 +6,20 @@ import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Page, Section, TopBar } from "../../ui/parts";
 import { IconImage, IconPin } from "../../ui/art";
 import { EditableDetails } from "../../ui/EditTournament";
+import { PairsBar } from "./PairsBar";
 import { InviteList } from "./InviteList";
 import { ReplaceSheet } from "./ReplaceSheet";
 import { PosterSheet } from "../../share/PosterSheet";
 import { PlayerSheet } from "../../players/PlayersView";
 import { RulesFold } from "../../ui/Rules";
-import { venueName, type Player, type Tournament } from "../../core/types.ts";
+import { drawsItself, isPairFormat, venueName, type Player, type Tournament } from "../../core/types.ts";
 
 /* A tournament waiting for its players. Each one has a personal link; the
    organiser sends it from here (WhatsApp or email, whichever the player has,
    or by copying it), watches the confirmations come in, and can mark someone
-   who said yes in person. The draw happens by itself on the last yes — or now,
-   if the organiser won't wait. */
+   who said yes in person. The draw happens by itself on the last yes, or now,
+   if the organiser won't wait. With fixed pairs it waits for the organiser,
+   who may want to settle the pairs once everyone is in. */
 
 export function PendingView({ tournament: x }: { tournament: Tournament }) {
   const { t, act } = usePadel();
@@ -37,6 +39,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
   const invites = x.invites ?? {};
   const confirmed = x.playerIds.filter((id) => invites[id]?.acceptedAt).length;
   const total = x.playerIds.length;
+  const auto = drawsItself(x);
   const venue = venueName(x.venue);
   // On desktop the short left column is centred against the invites. A long list
   // would push it off the screen, so there it stays at the top.
@@ -83,11 +86,34 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-pd-sunken">
               <div className="pd-bar h-full rounded-full bg-pd-accent" style={{ width: `${(confirmed / total) * 100}%` }} />
             </div>
-            <p className="mt-3 text-sm leading-snug text-pd-ink2">{t("invite.autoDraw")}</p>
+            <p className="mt-3 text-sm leading-snug text-pd-ink2">
+              {t(auto ? "invite.autoDraw" : confirmed === total ? "invite.readyDraw" : "invite.ownDraw")}
+            </p>
+            {isPairFormat(x.format) && confirmed < total && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={auto}
+                disabled={busy}
+                onClick={() => run({ type: "setAutoDraw", tournamentId: x.id, on: !auto })}
+                className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 border-t border-pd-line pt-3 text-left text-sm font-semibold"
+              >
+                {t("invite.autoSwitch")}
+                <span
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${auto ? "bg-pd-accent" : "bg-pd-line-strong"}`}
+                  aria-hidden
+                >
+                  <span
+                    className={`absolute left-0 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${auto ? "translate-x-[1.375rem]" : "translate-x-0.5"}`}
+                  />
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:-mb-6">
             <Section title={t("invite.send")} aside={t("invite.sendHint")}>
+              <PairsBar tournament={x} className="mb-3" />
               <InviteList tournament={x} onEdit={setEditing} onReplace={setReplacing} />
             </Section>
           </div>
@@ -117,7 +143,7 @@ export function PendingView({ tournament: x }: { tournament: Tournament }) {
                 }}
                 className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-60"
               >
-                {t("invite.drawNow")}
+                {t(isPairFormat(x.format) ? "invite.drawGames" : "invite.drawNow")}
               </button>
               <button
                 type="button"

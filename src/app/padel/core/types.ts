@@ -76,7 +76,7 @@ export interface Invite {
 export interface Change {
   /** When it was changed (ISO). */
   at: string;
-  field: "name" | "venue" | "date" | "time" | "format" | "rules" | "player";
+  field: "name" | "venue" | "date" | "time" | "format" | "rules" | "player" | "pairs";
   /** Missing when it had never been set. */
   from?: string;
   to: string;
@@ -149,6 +149,9 @@ export interface Tournament {
   /** Confirmations, by player id. Older tournaments, and ones started without
       asking, don't have them. */
   invites?: Record<string, Invite>;
+  /** Draw the matches as soon as the last player confirms. Missing means yes,
+      except with fixed pairs: those are settled first, with everyone in. */
+  autoDraw?: boolean;
   /** How many times it has been drawn, so a new draw gets its own ceremony.
       Older tournaments don't have it. */
   draws?: number;
@@ -164,6 +167,9 @@ export interface Tournament {
   createdAt: string;
   finishedAt?: string;
 }
+
+/** Whether the last player to confirm sets off the draw. */
+export const drawsItself = (t: Pick<Tournament, "autoDraw" | "format">) => t.autoDraw ?? !isPairFormat(t.format);
 
 export interface Club {
   version: 1;

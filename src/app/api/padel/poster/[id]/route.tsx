@@ -1,11 +1,9 @@
 import { ImageResponse } from "next/og";
 import { promises as fs } from "fs";
 import path from "path";
-import sharp from "sharp";
 import { readClub } from "../../store.ts";
 import { requireOrganiser, unauthorized } from "../../auth.ts";
-import { readPhoto } from "../../photos.ts";
-import { ACCENT, Details, INK, Logo, loadAssets } from "../../imageParts.tsx";
+import { ACCENT, Details, INK, Logo, face, loadAssets } from "../../imageParts.tsx";
 import { IMAGE_WIDTH, PAD, SIZE, hasDetails } from "../../../../padel/share/paginate.ts";
 import { translate, type Key, type Lang } from "../../../../padel/ui/i18n.ts";
 
@@ -44,14 +42,6 @@ function loadCourt() {
       throw error;
     });
   return court;
-}
-
-/** A player's photo in a format the image renderer reads. */
-async function face(id: string | undefined): Promise<string | null> {
-  const webp = id ? await readPhoto(id) : null;
-  if (!webp) return null;
-  const png = await sharp(webp).resize(160, 160).png().toBuffer();
-  return "data:image/png;base64," + png.toString("base64");
 }
 
 type Ctx = { params: Promise<{ id: string }> };

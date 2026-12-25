@@ -15,7 +15,7 @@ import { MyPhoto } from "./MyPhoto";
 import { groupName, matchTitle, roundTitle } from "../ui/stage.ts";
 import { isScored } from "../core/standings.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
-import { isKnockoutFormat, isPairFormat, type Match, type Round } from "../core/types.ts";
+import { drawsItself, isKnockoutFormat, isPairFormat, type Match, type Round } from "../core/types.ts";
 
 /* A player's invite. Before the draw: who is invited, who has said yes, and
    the button to say yes. After it: their next match, where they stand, and the
@@ -218,7 +218,7 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
               <>
                 <div className="mt-4 rounded-2xl lg:mt-0 border border-pd-line bg-pd-card p-4">
                   <p className="font-semibold">{t("invite.howTitle")}</p>
-                  <p className="mt-1 text-sm leading-snug text-pd-muted">{t("invite.how")}</p>
+                  <p className="mt-1 text-sm leading-snug text-pd-muted">{t(drawsItself(x) ? "invite.how" : "invite.howPairs")}</p>
                   <p className="mt-3 text-2xl font-bold tabular-nums">
                     {done}
                     <span className="text-base text-pd-faint">/{total}</span>

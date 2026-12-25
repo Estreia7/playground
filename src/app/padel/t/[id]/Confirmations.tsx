@@ -6,6 +6,7 @@ import { IconCheck, IconImage, IconPeople } from "../../ui/art";
 import { Sheet } from "../../ui/Sheet";
 import { PosterSheet } from "../../share/PosterSheet";
 import { PlayerSheet } from "../../players/PlayersView";
+import { PairsBar } from "./PairsBar";
 import { InviteList } from "./InviteList";
 import { ReplaceSheet } from "./ReplaceSheet";
 import { hasScores } from "../../core/standings.ts";
@@ -46,9 +47,11 @@ export function Confirmations({ tournament: x }: { tournament: Tournament }) {
           {t("invite.openList")}
         </button>
       </div>
+      <PairsBar tournament={x} className="mt-2" />
       {open === "list" && !editing && !replacing && (
         <Sheet title={t("invite.title")} onClose={() => setOpen(null)} tall>
           <div className="mt-3">
+            <PairsBar tournament={x} className="mb-3" />
             <InviteList tournament={x} onEdit={setEditing} onReplace={hasScores(x) ? undefined : setReplacing} />
           </div>
         </Sheet>
