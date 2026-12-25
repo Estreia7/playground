@@ -41,7 +41,7 @@ import {
   type Round,
   type Tournament,
 } from "../core/types.ts";
-import { groupName, koKey, feederNames, matchTitle, seedName, slotTitle, throughText } from "../ui/stage.ts";
+import { groupName, koKey, feederNames, matchTitle, seedName, seedPlace, slotTitle, throughText } from "../ui/stage.ts";
 import { useRuleRows } from "../ui/Rules";
 import { goingThrough, koSize, type Seed } from "../core/groups.ts";
 import type { Key } from "../ui/i18n.ts";
@@ -1268,7 +1268,8 @@ function Bracket({
   const { t } = usePadel();
   const rounds = bracket(x);
   if (!rounds.length) return null;
-  const hasSeeds = rounds[0].some((s) => s.seeds);
+  // Only worth saying once a pair holds one of the places.
+  const hasSeeds = rounds[0].some((s) => s.seeds?.some((x) => x.holder));
   const others = places ? placementSlots(x) : [];
   const placeMatch = (s: Slot) => <PlaceMatch key={`${s.ko}-${s.place}-${s.index}`} slot={s} nameOf={nameOf} fresh={fresh} />;
 
@@ -1437,13 +1438,16 @@ function BracketMatch({
       >
         {content}
       </span>
-      <span
-        className={`lv-num w-[1.6em] shrink-0 text-right font-bold ${big ? "text-[1.4em]" : "text-[1.15em]"} ${
-          won ? "text-[var(--pd-ball)]" : "text-[var(--lv-muted)]"
-        }`}
-      >
-        {score ?? ""}
-      </span>
+      {/* A match not drawn has no score to keep room for. */}
+      {m && (
+        <span
+          className={`lv-num w-[1.6em] shrink-0 text-right font-bold ${big ? "text-[1.4em]" : "text-[1.15em]"} ${
+            won ? "text-[var(--pd-ball)]" : "text-[var(--lv-muted)]"
+          }`}
+        >
+          {score ?? ""}
+        </span>
+      )}
     </div>
   );
 
@@ -1462,16 +1466,19 @@ function BracketMatch({
     sa = m.scoreA;
     sb = m.scoreB;
   } else if (slot.seeds) {
-    const seed = (s: Seed) => (
-      <>
-        <span className="lv-num mr-[0.5em] font-semibold text-pd-ink">
-          {seedName(t, s)}
-        </span>
-        <span className="text-[var(--lv-muted)]">
-          {s.holder ? sideNames(s.holder as Pair, nameOf) : ""}
-        </span>
-      </>
-    );
+    const seed = (s: Seed) =>
+      s.holder ? (
+        <>
+          <span className="lv-num mr-[0.5em] font-semibold text-pd-ink">
+            {seedName(t, s)}
+          </span>
+          <span className="text-[var(--lv-muted)]">
+            {sideNames(s.holder, nameOf)}
+          </span>
+        </>
+      ) : (
+        <span className="text-[var(--lv-muted)]">{seedPlace(t, s)}</span>
+      );
     a = seed(slot.seeds[0]);
     b = seed(slot.seeds[1]);
   } else {

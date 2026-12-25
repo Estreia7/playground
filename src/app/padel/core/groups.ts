@@ -143,15 +143,19 @@ export interface Seed {
   place: number;
   /** Null for the best of a place across groups, whichever group that is. */
   group: number | null;
+  /** Null until the group has a result: before that nobody holds a place. */
   holder: Pair | null;
 }
+
+/** A table with a result in it. Without one, its order means nothing. */
+const started = (table: Line[]) => table.some((l) => l.played > 0);
 
 /** The matches right after the groups, by the place they are for: the first
     knockout round, or straight finals. Read from the tables as they stand, so
     what is shown before the draw is what the draw will be. */
 export function opening(t: Tournament): { place: number; matches: [Seed, Seed][] }[] {
   const tables = (t.groups ?? []).map((_, g) => groupTable(t, g));
-  const at = (g: number, p: number): Seed => ({ place: p + 1, group: g, holder: (tables[g]?.[p]?.ids as Pair | undefined) ?? null });
+  const at = (g: number, p: number): Seed => ({ place: p + 1, group: g, holder: (started(tables[g] ?? []) && (tables[g][p]?.ids as Pair | undefined)) || null });
   const first = koSize(t);
 
   if (first === 2) {
@@ -164,7 +168,7 @@ export function opening(t: Tournament): { place: number; matches: [Seed, Seed][]
   const q = t.qualifiers ?? 0;
   const seeds: { seed: Seed; from: number }[] = [];
   for (let p = 0; p < q; p++) tables.forEach((_, g) => seeds.push({ seed: at(g, p), from: g }));
-  bestNext(t, tables).forEach(({ g }) => seeds.push({ seed: { ...at(g, q), group: null }, from: g }));
+  bestNext(t, tables).forEach(({ g }) => seeds.push({ seed: { ...at(g, q), group: null, ...(!tables.every(started) && { holder: null }) }, from: g }));
 
   const pairing = BRACKET[seeds.length];
   if (!pairing) return [];
@@ -186,10 +190,12 @@ function bestNext(t: Tournament, tables: Line[][]): { line: Line; g: number }[] 
     .slice(0, t.wildcards ?? 0);
 }
 
-/** Who would go through from the groups as the tables stand, by line key. */
+/** Who would go through from the groups as the tables stand, by line key.
+    Nobody yet from a group without results. */
 export function goingThrough(t: Tournament): Set<string> {
   const tables = (t.groups ?? []).map((_, g) => groupTable(t, g));
-  return new Set([...tables.flatMap((x) => x.slice(0, t.qualifiers ?? 0)), ...bestNext(t, tables).map((x) => x.line)].map((l) => l.key));
+  const best = tables.every(started) ? bestNext(t, tables).map((x) => x.line) : [];
+  return new Set([...tables.filter(started).flatMap((x) => x.slice(0, t.qualifiers ?? 0)), ...best].map((l) => l.key));
 }
 
 /** Every order of a few things, the one given first. */

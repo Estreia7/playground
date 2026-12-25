@@ -26,6 +26,12 @@ export const seedName = (t: T, s: Pick<Seed, "place" | "group">): string =>
     ? t("seed.best", { place: ordinal(t, s.place) })
     : t("live.seed", { place: ordinal(t, s.place), group: String.fromCharCode(65 + s.group) });
 
+/** The same in full, for when no pair holds it yet: "1st in Group A". */
+export const seedPlace = (t: T, s: Pick<Seed, "place" | "group">): string =>
+  s.group === null
+    ? t("seed.bestPlace", { place: ordinal(t, s.place) })
+    : t("seed.place", { place: ordinal(t, s.place), group: String.fromCharCode(65 + s.group) });
+
 /** "The top 2 of each group go through. So does the best 3rd." */
 export function throughText(t: T, x: Pick<Tournament, "qualifiers" | "wildcards">): string {
   const q = x.qualifiers ?? 0;

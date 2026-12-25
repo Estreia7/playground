@@ -4,7 +4,7 @@ import { EMPTY_CLUB, type Club, type Placement, type Tournament } from "../src/a
 import { apply, type Action, type Env } from "../src/app/padel/core/actions.ts";
 import { rngFromSeed, groupStageRounds } from "../src/app/padel/core/schedule.ts";
 import { standings } from "../src/app/padel/core/standings.ts";
-import { gameOptions, groupShapes, groupSizes, throughTo } from "../src/app/padel/core/groups.ts";
+import { gameOptions, goingThrough, groupShapes, groupSizes, throughTo } from "../src/app/padel/core/groups.ts";
 import { bracket, placementSlots, undrawn } from "../src/app/padel/core/live.ts";
 import { exampleOf } from "../src/app/padel/core/example.ts";
 import { placementOptions, ruleRows } from "../src/app/padel/core/rules.ts";
@@ -208,4 +208,23 @@ test("the help shows a finished example of exactly what was picked", () => {
           const each = t.groups![0].length - 1;
           assert.equal(played, games === "all" ? each : games === "twice" ? each * 2 : games, JSON.stringify([pairs, shape, games]));
         }
+});
+
+test("nobody holds a place until their group has a result", () => {
+  const e = env();
+  let club = ok(make(9, { groups: 3, qualifiers: 1, wildcards: 1, placement: "none" }, e));
+  const held = () => slots(club.tournaments[0]).flatMap((s) => s.seeds ?? []).filter((s) => s.holder);
+  const score = (g: number) => {
+    const t = club.tournaments[0];
+    const m = t.rounds.flatMap((r) => r.matches).find((x) => x.group === g)!;
+    club = ok(apply(club, { type: "setScore", tournamentId: t.id, matchId: m.id, scoreA: 6, scoreB: 2 }, e));
+  };
+  assert.deepEqual([held().length, goingThrough(club.tournaments[0]).size], [0, 0]);
+  score(1);
+  assert.deepEqual([held().map((s) => s.group), goingThrough(club.tournaments[0]).size], [[1], 1]);
+  // The best second compares the groups, so it waits for all of them.
+  score(0);
+  assert.equal(held().length, 2);
+  score(2);
+  assert.deepEqual([held().length, goingThrough(club.tournaments[0]).size], [4, 4]);
 });
