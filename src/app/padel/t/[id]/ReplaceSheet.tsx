@@ -43,7 +43,7 @@ export function ReplaceSheet({ tournament: x, playerId, onClose }: { tournament:
     `rounded-xl border text-left ${on ? "border-pd-accent bg-pd-accent/10 text-pd-accent" : "border-pd-line bg-pd-card text-pd-ink"}`;
 
   return (
-    <Sheet title={t("replace.title")} onClose={onClose} tall>
+    <Sheet title={t("replace.title")} onClose={onClose}>
       <div className="mt-4 space-y-6">
         <div role="radiogroup" aria-label={t("replace.out")}>
           <p className="mb-2 font-semibold">{t("replace.out")}</p>

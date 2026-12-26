@@ -54,7 +54,7 @@ export function LiveSheet({ tournament: x, onClose }: { tournament: Tournament; 
   }
 
   return (
-    <Sheet title={t("live.title")} onClose={onClose} tall>
+    <Sheet title={t("live.title")} onClose={onClose}>
       <p className="mb-4 text-base leading-snug text-pd-muted">{t("live.hint")}</p>
 
       <button

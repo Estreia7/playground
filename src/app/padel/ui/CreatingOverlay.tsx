@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ThinkingOrb, type OrbState } from "thinking-orbs";
 import { usePadel } from "./PadelProvider";
+import { useScrollLock } from "./overlay.ts";
 import { pickPhrases } from "./creatingPhrases.ts";
 
 /* The wait while a tournament is drawn up.
@@ -71,15 +72,13 @@ export function CreatingOverlay({ names, subtitle, ready, onDone }: Props) {
   }, [ready, waited, skipped, onDone]);
 
   // Nothing behind the screen should scroll or take a stray tap.
+  useScrollLock();
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSkipped(true);
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, []);

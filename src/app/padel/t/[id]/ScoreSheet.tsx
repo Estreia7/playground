@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { errorText, usePadel } from "../../ui/PadelProvider";
+import { Sheet } from "../../ui/Sheet";
 import { LIMITS, type Match, type Round, type Tournament } from "../../core/types.ts";
 import { matchTitle } from "../../ui/stage.ts";
 
@@ -35,17 +36,6 @@ export function ScoreSheet({
   const [side, setSide] = useState<Side>("a");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, [onClose]);
 
   function pick(v: number) {
     if (points !== null) {
@@ -139,97 +129,92 @@ export function ScoreSheet({
     );
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-pd-ink/40" />
-      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-pd-line bg-pd-page px-4 lg:rounded-3xl lg:px-6 lg:pb-6 lg:pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-pd-line-strong lg:hidden" aria-hidden />
-        <p className="mb-3 text-center text-sm font-semibold uppercase tracking-wider text-pd-muted">
-          {title}
-        </p>
-
-        <div className="space-y-2">
-          {sideCard("a", a)}
-          {sideCard("b", b)}
-        </div>
-
-        <p className="mb-2 mt-4 text-sm text-pd-muted">
-          {t(points !== null ? "score.pointsFor" : sets ? "score.setsFor" : "score.gamesFor", { names: names(side) })}
-          {points !== null && current !== null && (
-            <span className="text-pd-muted"> — {t("score.other", { n: points - current })}</span>
-          )}
-        </p>
-        <div className="grid grid-cols-7 gap-1.5">
-          {pad.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => pick(v)}
-              aria-pressed={current === v}
-              className={`h-11 rounded-xl text-lg font-bold tabular-nums ${
-                current === v ? "bg-pd-ink text-pd-on-ink" : "bg-pd-card text-pd-ink active:bg-pd-line"
-              }`}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-
-        {level && !error && (
-          <div role="status" className="mt-3 rounded-xl bg-pd-warn/10 px-4 py-3 text-pd-warn">
-            {t(points !== null ? "score.goldenAsk" : "err.needWinner")}
-            {points !== null && (
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {(["a", "b"] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => (s === "a" ? setA((a ?? 0) + 1) : setB((b ?? 0) + 1))}
-                    className="min-h-11 rounded-xl border border-pd-line-strong bg-pd-card px-3 py-2 text-sm font-semibold text-pd-ink active:bg-pd-sunken"
-                  >
-                    {names(s)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {error && (
-          <p role="alert" className="mt-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
-            {error}
-          </p>
-        )}
-
-        {/* Pinned, so Save is always under the thumb however long the pad is. */}
-        <div className="sticky bottom-0 -mx-4 mt-3 flex gap-2 bg-pd-page px-4 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-14 flex-1 rounded-2xl border border-pd-line text-base font-semibold text-pd-ink2 bg-pd-card"
-          >
-            {t("score.cancel")}
-          </button>
-          <button
-            type="button"
-            disabled={!ready || saving}
-            onClick={() => save(a, b)}
-            className="min-h-14 flex-[2] rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
-          >
-            {saving ? t("score.saving") : t("score.save")}
-          </button>
-        </div>
-        {m.scoreA !== null && (
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => save(null, null)}
-            className="mt-2 min-h-12 w-full text-sm font-semibold text-pd-danger"
-          >
-            {t("score.clear")}
-          </button>
-        )}
-      </div>
+  // Outside the part that scrolls, so Save is always under the thumb.
+  const actions = (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={onClose}
+        className="min-h-14 flex-1 rounded-2xl border border-pd-line text-base font-semibold text-pd-ink2 bg-pd-card"
+      >
+        {t("score.cancel")}
+      </button>
+      <button
+        type="button"
+        disabled={!ready || saving}
+        onClick={() => save(a, b)}
+        className="min-h-14 flex-[2] rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:bg-pd-sunken disabled:text-pd-muted"
+      >
+        {saving ? t("score.saving") : t("score.save")}
+      </button>
     </div>
+  );
+
+  return (
+    <Sheet title={title} onClose={onClose} footer={actions}>
+      <div className="space-y-2">
+        {sideCard("a", a)}
+        {sideCard("b", b)}
+      </div>
+
+      <p className="mb-2 mt-4 text-sm text-pd-muted">
+        {t(points !== null ? "score.pointsFor" : sets ? "score.setsFor" : "score.gamesFor", { names: names(side) })}
+        {points !== null && current !== null && (
+          <span className="text-pd-muted"> — {t("score.other", { n: points - current })}</span>
+        )}
+      </p>
+      <div className="grid grid-cols-7 gap-1.5">
+        {pad.map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => pick(v)}
+            aria-pressed={current === v}
+            className={`h-11 rounded-xl text-lg font-bold tabular-nums ${
+              current === v ? "bg-pd-ink text-pd-on-ink" : "bg-pd-card text-pd-ink active:bg-pd-line"
+            }`}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+
+      {level && !error && (
+        <div role="status" className="mt-3 rounded-xl bg-pd-warn/10 px-4 py-3 text-pd-warn">
+          {t(points !== null ? "score.goldenAsk" : "err.needWinner")}
+          {points !== null && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {(["a", "b"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => (s === "a" ? setA((a ?? 0) + 1) : setB((b ?? 0) + 1))}
+                  className="min-h-11 rounded-xl border border-pd-line-strong bg-pd-card px-3 py-2 text-sm font-semibold text-pd-ink active:bg-pd-sunken"
+                >
+                  {names(s)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-3 rounded-xl bg-pd-danger/10 px-4 py-3 text-pd-danger">
+          {error}
+        </p>
+      )}
+
+      {m.scoreA !== null && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => save(null, null)}
+          className="mt-2 min-h-12 w-full text-sm font-semibold text-pd-danger"
+        >
+          {t("score.clear")}
+        </button>
+      )}
+    </Sheet>
   );
 }

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePadel } from "../ui/PadelProvider";
-import { IconCheck, IconClose, IconCopy, IconDownload, IconLink, IconShare } from "../ui/art";
-import { IMAGE_WIDTH, paginate, revision, type SharePage } from "./paginate.ts";
+import { Sheet } from "../ui/Sheet";
+import { ImageViewer } from "./ImageViewer";
+import { IconCheck, IconCopy, IconDownload, IconLink, IconShare } from "../ui/art";
+import { paginate, revision, type SharePage } from "./paginate.ts";
 import type { Tournament } from "../core/types.ts";
 import { nextKnockout } from "../core/groups.ts";
 
@@ -36,16 +38,18 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
   const { t, lang } = usePadel();
   const pages = useMemo(() => paginate(tournament), [tournament]);
   const rev = revision(tournament);
-  const hasMatches = pages.some((p) => p.bracket || p.blocks.length > 0);
-  // Mexicano rounds and the knockout are drawn as the evening goes on.
+  const hasMatches = pages.some((p) => p.overview || p.bracket || p.blocks.length > 0);
+  // Mexicano rounds and the knockout are drawn as the evening goes on, unless
+  // an image already shows the matches still to come.
   const moreToCome =
-    tournament.status === "active" && (tournament.format === "mexicano" || nextKnockout(tournament) !== null);
+    tournament.status === "active" &&
+    (tournament.format === "mexicano" || (nextKnockout(tournament) !== null && !pages.some((p) => p.overview || p.bracket)));
 
   const [images, setImages] = useState<Record<number, Loaded | "error">>({});
   const [status, setStatus] = useState<Record<number, Status>>({});
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [canShareFiles, setCanShareFiles] = useState(false);
-  const sheet = useRef<HTMLDivElement>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
   const path = useCallback(
@@ -173,117 +177,71 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
     }
   }, [path, say, t]);
 
-  // Escape closes; Tab stays inside; the page behind does not scroll.
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    sheet.current?.querySelector<HTMLElement>("[data-first]")?.focus();
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !sheet.current) return;
-      const focusable = [...sheet.current.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]")];
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
+  const shown = viewing === null ? undefined : images[viewing];
   const ready = pages.every((p) => images[p.number] && images[p.number] !== "error");
 
   return (
-    <div className="fixed inset-0 z-40" role="presentation">
-      <div className="pd-scrim absolute inset-0 bg-pd-ink/40" onClick={onClose} aria-hidden="true" />
+    <Sheet
+      title={t("share.title")}
+      onClose={onClose}
+      footer={
+        notice && (
+          <p aria-hidden className={`text-center text-sm font-semibold ${notice.ok ? "text-pd-accent" : "text-pd-danger"}`}>
+            {notice.text}
+          </p>
+        )
+      }
+    >
+      {/* What just happened, said aloud; the strip below shows it for a moment. */}
+      <p role="status" className="sr-only">
+        {notice?.text}
+      </p>
+      <p className="mb-4 text-sm leading-relaxed text-pd-muted">{t(pages.length > 1 ? "share.hint" : "share.hintOne")}</p>
 
-      <div
-        ref={sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-title"
-        className="pd-sheet absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-3xl border-t border-pd-line bg-pd-card pb-[env(safe-area-inset-bottom)]"
-      >
-        <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-4">
-          <h2 id="share-title" className="text-lg font-bold">
-            {t("share.title")}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("share.close")}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-pd-muted active:bg-pd-line"
-          >
-            <IconClose size={22} />
-          </button>
-        </div>
+      {!hasMatches ? (
+        <p className="py-10 text-center text-pd-muted">{t("share.empty")}</p>
+      ) : (
+        <ul className="space-y-3">
+          {pages.map((page) => (
+            <ImageCard
+              key={page.number}
+              page={page}
+              entry={images[page.number]}
+              status={status[page.number] ?? "idle"}
+              canShare={canShareFiles}
+              onView={() => setViewing(page.number)}
+              onCopy={() => copyImage(page.number)}
+              onShare={() => shareFiles([page.number])}
+              onSave={() => save(page.number).catch(() => say(t("share.failed"), false))}
+              onLink={copyLink}
+            />
+          ))}
+        </ul>
+      )}
 
-        <div className="overflow-y-auto px-4 pb-4 [scrollbar-width:thin]">
-          <p className="mb-4 text-sm leading-relaxed text-pd-muted">{t("share.hint")}</p>
+      {hasMatches && canShareFiles && pages.length > 1 && (
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={() => shareFiles(pages.map((p) => p.number))}
+          className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-pd-accent/40 text-base font-semibold text-pd-accent active:bg-pd-accent/10 disabled:opacity-40"
+        >
+          <IconShare size={20} />
+          {t("share.shareAll")}
+        </button>
+      )}
 
-          {!hasMatches ? (
-            <p className="py-10 text-center text-pd-muted">{t("share.empty")}</p>
-          ) : (
-            <ul className="space-y-3">
-              {pages.map((page, i) => (
-                <ImageCard
-                  key={page.number}
-                  page={page}
-                  entry={images[page.number]}
-                  status={status[page.number] ?? "idle"}
-                  canShare={canShareFiles}
-                  first={i === 0}
-                  onCopy={() => copyImage(page.number)}
-                  onShare={() => shareFiles([page.number])}
-                  onSave={() => save(page.number).catch(() => say(t("share.failed"), false))}
-                  onLink={copyLink}
-                />
-              ))}
-            </ul>
-          )}
+      {moreToCome && <p className="mt-4 text-center text-sm text-pd-muted">{t("share.more")}</p>}
 
-          {hasMatches && canShareFiles && pages.length > 1 && (
-            <button
-              type="button"
-              disabled={!ready}
-              onClick={() => shareFiles(pages.map((p) => p.number))}
-              className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-pd-accent/40 text-base font-semibold text-pd-accent active:bg-pd-accent/10 disabled:opacity-40"
-            >
-              <IconShare size={20} />
-              {t("share.shareAll")}
-            </button>
-          )}
-
-          {moreToCome && <p className="mt-4 text-center text-sm text-pd-muted">{t("share.more")}</p>}
-        </div>
-
-        {/* What just happened, said aloud to screen readers and shown briefly. */}
-        <div role="status" aria-live="polite" className="pointer-events-none min-h-0">
-          {notice && (
-            <p
-              className={`mx-4 mb-4 rounded-xl px-4 py-3 text-center text-sm font-semibold ${
-                notice.ok ? "bg-pd-ink text-pd-on-ink" : "bg-pd-danger/20 text-pd-danger"
-              }`}
-            >
-              {notice.text}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+      {shown && shown !== "error" && viewing !== null && (
+        <ImageViewer
+          src={shown.url}
+          title={t("share.imageOf", { n: viewing, total: pages.length })}
+          alt={tournament.name}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </Sheet>
   );
 }
 
@@ -292,7 +250,7 @@ function ImageCard({
   entry,
   status,
   canShare,
-  first,
+  onView,
   onCopy,
   onShare,
   onSave,
@@ -302,7 +260,7 @@ function ImageCard({
   entry: Loaded | "error" | undefined;
   status: Status;
   canShare: boolean;
-  first: boolean;
+  onView: () => void;
   onCopy: () => void;
   onShare: () => void;
   onSave: () => void;
@@ -310,21 +268,30 @@ function ImageCard({
 }) {
   const { t } = usePadel();
   const done = status === "copied" || status === "saved";
-  const label = page.bracket
-    ? t("share.bracket")
-    : page.fromRound === page.toRound
-      ? t("share.round", { n: page.fromRound })
-      : t("share.rounds", { from: page.fromRound, to: page.toRound });
+  const label = page.overview
+    ? t("share.overview")
+    : page.bracket
+      ? t("share.bracket")
+      : page.fromRound === page.toRound
+        ? t("share.round", { n: page.fromRound })
+        : t("share.rounds", { from: page.fromRound, to: page.toRound });
+
+  // A landscape page is too wide for the corner: it goes on top, full width.
+  const wide = page.width > page.height;
 
   const secondary =
     "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-pd-sunken px-2 text-sm font-semibold text-pd-ink active:bg-pd-line-strong";
 
   return (
     <li className="rounded-2xl border border-pd-line bg-pd-page p-3">
-      <div className="flex gap-3">
-        <div
-          className="w-[104px] shrink-0 overflow-hidden rounded-lg border border-pd-line bg-pd-sunken"
-          style={{ aspectRatio: `${IMAGE_WIDTH} / ${page.height}` }}
+      <div className={wide ? "space-y-3" : "flex gap-3"}>
+        <button
+          type="button"
+          onClick={onView}
+          disabled={!entry || entry === "error"}
+          aria-label={t("view.open", { name: label })}
+          className={`relative block shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-pd-line bg-pd-sunken disabled:cursor-default ${wide ? "w-full" : "w-[104px]"}`}
+          style={{ aspectRatio: `${page.width} / ${page.height}` }}
         >
           {entry && entry !== "error" ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -334,17 +301,16 @@ function ImageCard({
               {t("share.failed")}
             </span>
           ) : null}
-        </div>
+        </button>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="font-bold leading-tight">{t("share.imageOf", { n: page.number, total: page.total })}</p>
           <p className="text-sm text-pd-muted">{label}</p>
           <button
             type="button"
-            data-first={first ? "" : undefined}
             onClick={onCopy}
             disabled={status === "busy" || entry === "error"}
-            className={`mt-auto flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-bold transition-colors ${
+            className={`${wide ? "mt-3" : "mt-auto"} flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-bold transition-colors ${
               done ? "bg-pd-sunken text-pd-accent" : "bg-pd-ink text-pd-on-ink active:bg-pd-ink-press"
             } disabled:opacity-50`}
           >

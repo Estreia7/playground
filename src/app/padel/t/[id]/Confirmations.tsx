@@ -49,7 +49,7 @@ export function Confirmations({ tournament: x }: { tournament: Tournament }) {
       </div>
       <PairsBar tournament={x} className="mt-2" />
       {open === "list" && !editing && !replacing && (
-        <Sheet title={t("invite.title")} onClose={() => setOpen(null)} tall>
+        <Sheet title={t("invite.title")} onClose={() => setOpen(null)}>
           <div className="mt-3">
             <PairsBar tournament={x} className="mb-3" />
             <InviteList tournament={x} onEdit={setEditing} onReplace={hasScores(x) ? undefined : setReplacing} />

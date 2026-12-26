@@ -545,7 +545,7 @@ function CompareSheet({ rackets, onClose }: { rackets: RacketWithHistory[]; onCl
   ];
 
   return (
-    <Sheet title={t("rk.compareTitle")} onClose={onClose} tall>
+    <Sheet title={t("rk.compareTitle")} onClose={onClose}>
       <p className="mb-3 text-sm text-pd-muted">{t("rk.compareBest")}</p>
       <div className="-mx-4 overflow-x-auto px-4">
         <table className="w-full min-w-[20rem] table-fixed text-sm">
@@ -650,7 +650,7 @@ function FinderSheet({ onClose }: { onClose: () => void }) {
     `min-h-11 rounded-lg text-sm font-semibold ${on ? "bg-pd-card text-pd-ink shadow-[0_1px_2px_rgba(22,24,29,0.08),0_2px_6px_-2px_rgba(22,24,29,0.1)]" : "text-pd-muted"}`;
 
   return (
-    <Sheet title={t("rk.finder")} onClose={onClose} tall>
+    <Sheet title={t("rk.finder")} onClose={onClose}>
       <p className="mb-4 text-sm text-pd-muted">{t("rk.finderHint")}</p>
       <Choice label={t("rk.level")}>
         {LEVELS.map((l) => (

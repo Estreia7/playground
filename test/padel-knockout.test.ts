@@ -184,13 +184,15 @@ test("a knockout by points can be settled by one golden point", () => {
   assert.deepEqual([at(12, 12), at(13, 12), at(14, 11), at(14, 10)], [false, true, false, true]);
 });
 
-test("the bracket is one image, and after groups it joins the lists", () => {
+test("the bracket is one image, and after groups too big for one page it follows the lists from the start", () => {
   const pages = paginate(t0(ok(make(4))));
   assert.equal(pages.length, 1);
   assert.ok(pages[0].bracket && pages[0].first);
-  const g = ok(make(6, { format: "groups", groups: 2, qualifiers: 2, placement: "third" }));
-  assert.ok(paginate(t0(g)).every((p) => !p.bracket));
-  const after = paginate(t0(playOut(g)));
-  assert.deepEqual(after.map((p) => !!p.bracket), after.map((_, i) => i === after.length - 1));
-  assert.ok(after.every((p) => p.total === after.length));
+  const g = ok(make(16, { format: "groups", groups: 2, qualifiers: 2, placement: "third" }));
+  for (const c of [g, playOut(g)]) {
+    const images = paginate(t0(c));
+    assert.ok(images.length > 1 && images.every((p) => !p.overview));
+    assert.deepEqual(images.map((p) => !!p.bracket), images.map((_, i) => i === images.length - 1));
+    assert.ok(images.every((p) => p.total === images.length));
+  }
 });

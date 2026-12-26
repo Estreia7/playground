@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePadel } from "../ui/PadelProvider";
 import { Sheet } from "../ui/Sheet";
+import { ImageViewer } from "./ImageViewer";
 import { IconCopy, IconDownload, IconShare } from "../ui/art";
 import { longDate } from "../core/when.ts";
 import { venueName, type Tournament } from "../core/types.ts";
@@ -26,6 +27,7 @@ export function PosterSheet({
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
+  const [viewing, setViewing] = useState(false);
 
   const said = x.playerIds.map((id) => ({ id, yes: !!x.invites?.[id]?.acceptedAt }));
   const yes = said.filter((p) => p.yes).length;
@@ -102,19 +104,24 @@ export function PosterSheet({
     }
   }
 
+  const title = t(pairs ? "pairs.title" : "poster.title");
+  const alt = pairs ? t("pairs.alt", { n: x.teams?.length ?? 0 }) : t("poster.alt", { n: yes, total: said.length });
   const secondary =
     "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-pd-line bg-pd-card px-3 text-sm font-semibold text-pd-ink active:bg-pd-sunken disabled:opacity-50";
   return (
-    <Sheet title={t(pairs ? "pairs.title" : "poster.title")} onClose={onClose} tall>
+    <Sheet title={title} onClose={onClose}>
       <p className="text-sm leading-snug text-pd-muted">{t(pairs ? "pairs.hint" : "poster.hint")}</p>
       <div className="my-4 flex h-[min(52dvh,32rem)] items-center justify-center rounded-2xl bg-pd-sunken p-3">
         {image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a blob, already fetched
-          <img
-            src={image.url}
-            alt={pairs ? t("pairs.alt", { n: x.teams?.length ?? 0 }) : t("poster.alt", { n: yes, total: said.length })}
-            className="max-h-full max-w-full rounded-lg shadow-[0_12px_28px_-14px_rgba(22,24,29,0.5)]"
-          />
+          <button
+            type="button"
+            onClick={() => setViewing(true)}
+            aria-label={t("view.open", { name: title })}
+            className="flex h-full max-w-full cursor-zoom-in items-center justify-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a blob, already fetched */}
+            <img src={image.url} alt={alt} className="max-h-full max-w-full rounded-lg shadow-[0_12px_28px_-14px_rgba(22,24,29,0.5)]" />
+          </button>
         ) : (
           <p className="text-sm text-pd-muted">{failed ? t("error.load") : t("loading")}</p>
         )}
@@ -146,6 +153,7 @@ export function PosterSheet({
       <p role="status" className="mt-3 min-h-5 text-center text-sm font-semibold text-pd-accent">
         {notice}
       </p>
+      {viewing && image && <ImageViewer src={image.url} alt={alt} title={title} onClose={() => setViewing(false)} />}
     </Sheet>
   );
 }

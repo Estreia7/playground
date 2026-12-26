@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ThinkingOrb } from "thinking-orbs";
 import { usePadel } from "../ui/PadelProvider";
+import { useScrollLock } from "../ui/overlay.ts";
 import { groupName } from "../ui/stage.ts";
 import type { Tournament } from "../core/types.ts";
 import { Court } from "./Court";
@@ -120,15 +121,13 @@ export function DrawReveal({
   }, [visible, reduced, plan]);
 
   // The page behind must not scroll, and Escape always leaves.
+  useScrollLock();
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onDone();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, [onDone]);
@@ -167,7 +166,7 @@ export function DrawReveal({
         {phase === "end" && me !== null ? (
           <Mine opening={plan.opening} resting={plan.resting} name={name} photos={photos} />
         ) : phase === "end" && only ? (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+          <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-contain text-center before:mt-auto before:content-[''] after:mb-auto after:content-['']">
             <h2 role="status" className="text-balance text-3xl font-bold tracking-tight">
               {t("reveal.done")}
             </h2>
@@ -178,7 +177,7 @@ export function DrawReveal({
               name={name}
               photos={photos}
               neutral
-              className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]"
+              className="mt-6 h-[min(52dvh,25rem)] shrink-0 max-w-[18.5rem]"
             />
           </div>
         ) : (
@@ -219,7 +218,7 @@ export function DrawReveal({
                     </div>
                   )}
                 </div>
-                <div ref={board} className="min-h-0 flex-1 overflow-y-auto" aria-hidden={phase !== "end"}>
+                <div ref={board} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-hidden={phase !== "end"}>
                   <div className={`grid gap-2 ${boardCols}`}>
                     {plan.boards.map((b, bi) => (
                       <section
@@ -361,13 +360,13 @@ function Mine({
       ].join(", ")
     : "";
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-contain text-center before:mt-auto before:content-[''] after:mb-auto after:content-['']">
       <div role="status">
         <h2 className="text-balance text-3xl font-bold tracking-tight">{t(opening ? "reveal.first" : "reveal.restFirst")}</h2>
         {opening && <p className="mt-1.5 text-lg text-pd-ink2">{where}</p>}
         {opening && resting && <p className="mt-1 text-pd-muted">{t("reveal.restFirst")}</p>}
       </div>
-      {opening && <Court us={opening.us} them={opening.them} name={name} photos={photos} className="mt-6 h-[min(52dvh,25rem)] max-w-[18.5rem]" />}
+      {opening && <Court us={opening.us} them={opening.them} name={name} photos={photos} className="mt-6 h-[min(52dvh,25rem)] shrink-0 max-w-[18.5rem]" />}
     </div>
   );
 }

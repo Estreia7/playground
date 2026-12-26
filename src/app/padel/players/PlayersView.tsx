@@ -157,7 +157,7 @@ export function PlayerSheet({ player, onClose }: { player: Player | null; onClos
   const label = "mb-1.5 block text-sm font-semibold text-pd-ink2";
 
   return (
-    <Sheet title={player ? player.name : t("players.add")} onClose={onClose} tall>
+    <Sheet title={player ? player.name : t("players.add")} onClose={onClose}>
       <div className="mb-5 mt-3">
         <PhotoPicker
           name={name}

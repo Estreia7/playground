@@ -30,7 +30,7 @@ export function RulesSheet({ tournament: x, onClose }: { tournament: Tournament;
   }
 
   return (
-    <Sheet title={t("rules.title")} onClose={onClose} tall>
+    <Sheet title={t("rules.title")} onClose={onClose}>
       <p className="mb-5 text-sm leading-snug text-pd-muted">{t(hasScores(x) ? "rules.hintScores" : "rules.hint")}</p>
       <RulesFields
         format={x.format}

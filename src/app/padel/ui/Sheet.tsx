@@ -1,62 +1,38 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { usePadel } from "./PadelProvider";
+import { IconClose } from "./art";
+import { useModal } from "./overlay.ts";
 
-/* A bottom sheet: rises from the thumb's end of the screen, closes on Escape
-   or a tap on the dimmed page behind it, and holds the page still while open.
-   Clicks inside stop here, so a sheet opened from a tappable row does not also
-   toggle that row. Focus moves into the sheet when it opens (unless something
-   inside already took it) and goes back to where it was when it closes.
+/* A bottom sheet: rises from the thumb's end of the screen, closes on its X,
+   on Escape or on a tap on the dimmed page behind it, and holds the page still
+   while open. Clicks inside stop here, so a sheet opened from a tappable row
+   does not also toggle that row.
+
+   However long the content, the sheet never outgrows the screen: the title and
+   the X stay put, the middle scrolls, and `footer` stays under the thumb.
 
    It is drawn at the top of the app, not where it is written: inside a sticky
    card it would be stuck in that card's layer, under whatever comes later. */
-
-/** Open sheets, the one on top last: only that one answers Escape. */
-const open: object[] = [];
 
 export function Sheet({
   title,
   onClose,
   children,
-  tall = false,
+  footer,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
-  /** Scrolls within 94% of the screen instead of sizing to its content. */
-  tall?: boolean;
+  /** Stays in view below the part that scrolls. */
+  footer?: React.ReactNode;
 }) {
   const { t } = usePadel();
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  // Read while rendering, before an autoFocus inside the sheet moves focus.
-  const opener = useRef(typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
-
-  useEffect(() => {
-    const back = opener.current;
-    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
-    return () => back?.focus?.();
-  }, []);
-
-  const self = useRef({});
-  useEffect(() => {
-    const me = self.current;
-    open.push(me);
-    return () => void open.splice(open.indexOf(me), 1);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && open.at(-1) === self.current && onClose();
-    window.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, [onClose]);
+  useModal(panel, onClose);
 
   return createPortal(
     <div
@@ -66,19 +42,35 @@ export function Sheet({
       aria-labelledby={titleId}
       onClick={(e) => e.stopPropagation()}
     >
-      <button type="button" aria-label={t("score.close")} onClick={onClose} className="absolute inset-0 bg-pd-ink/40" />
+      <button type="button" tabIndex={-1} aria-hidden onClick={onClose} className="pd-scrim absolute inset-0 touch-none bg-pd-ink/40" />
       <div
         ref={panel}
         tabIndex={-1}
-        className={`pd-sheet relative outline-none w-full max-w-xl rounded-t-3xl border-t border-pd-line bg-pd-page px-4 lg:rounded-3xl lg:px-6 lg:pb-6 lg:pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 ${
-          tall ? "max-h-[94dvh] overflow-y-auto" : ""
-        }`}
+        className="pd-sheet relative flex max-h-[calc(100dvh-env(safe-area-inset-top)-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-t border-pd-line bg-pd-page outline-none lg:max-h-[90dvh] lg:rounded-3xl"
       >
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-pd-line-strong lg:hidden" aria-hidden />
-        <h2 id={titleId} className="mb-1 text-xl font-bold tracking-tight">
-          {title}
-        </h2>
-        {children}
+        <div className="flex shrink-0 items-center gap-3 border-b border-pd-line py-2 pl-4 pr-2 lg:pl-6 lg:pr-4">
+          <h2 id={titleId} className="min-w-0 flex-1 text-balance text-xl font-bold leading-tight tracking-tight">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("score.close")}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pd-sunken text-pd-ink active:bg-pd-line-strong"
+          >
+            <IconClose size={20} />
+          </button>
+        </div>
+        <div
+          className={`relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 lg:px-6 ${
+            footer ? "pb-3" : "pb-[max(1rem,env(safe-area-inset-bottom))] lg:pb-6"
+          }`}
+        >
+          {children}
+        </div>
+        {footer && (
+          <div className="shrink-0 border-t border-pd-line px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:px-6">{footer}</div>
+        )}
       </div>
     </div>,
     // The colours are set on .pd, so it stays within it.

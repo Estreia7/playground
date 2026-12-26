@@ -42,7 +42,7 @@ export function FormatHelp({ format, title, setup }: { format: Format; title: st
         </Beside>
       )}
       {shown === "sheet" && (
-        <Sheet title={title} onClose={() => setShown("no")} tall>
+        <Sheet title={title} onClose={() => setShown("no")}>
           <Example format={format} setup={setup} />
           <button
             type="button"

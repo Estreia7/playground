@@ -61,7 +61,7 @@ function PairsSheet({ tournament: x, shuffle, onClose }: { tournament: Tournamen
   }
 
   return (
-    <Sheet title={t(shuffle ? "new.shuffleTeams" : "pairs.edit")} onClose={onClose} tall>
+    <Sheet title={t(shuffle ? "new.shuffleTeams" : "pairs.edit")} onClose={onClose}>
       {drawn && <p className="mb-3 text-sm leading-snug text-pd-muted">{t(x.invites ? "pairs.drawnWait" : "pairs.drawnDraw")}</p>}
       <div className="mt-3">
         <PairsEditor order={order} onOrder={setOrder} />

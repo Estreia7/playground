@@ -1,9 +1,13 @@
-import { bracket, placementSlots } from "../core/live.ts";
+import { bracket } from "../core/live.ts";
 import { venueName, type Match, type Tournament } from "../core/types.ts";
+import { A4, drawingHeight, overview, type BracketShape, type Overview } from "./overview.ts";
 
 /* How a tournament's fixtures are cut into images.
 
-   The image is a fixed 1080px wide, which WhatsApp shows at roughly a third of
+   Groups that lead to a final go on one landscape page whenever they fit: see
+   overview.ts. Everything else, and what doesn't fit there, is cut up here.
+
+   The images are 1080px wide, which WhatsApp shows at roughly a third of
    that on a phone. Everything is sized for that: 38px names come out at about
    13px on screen, the smallest a person can read at arm's length at the court.
 
@@ -47,12 +51,12 @@ export const SIZE = {
 export const BRACKET = { heading: 64, match: 226, gap: 34 } as const;
 
 /** Its exact height, or 0 when the tournament has no knockout. */
-export function bracketHeight(t: Tournament): number {
-  const rounds = bracket(t);
-  if (rounds.length === 0) return 0;
-  const { heading, match, gap } = BRACKET;
-  const rows = Math.ceil(placementSlots(t).length / rounds.length);
-  return heading + rounds[0].length * (match + gap) + rows * (heading + match + gap);
+export const bracketHeight = (t: Tournament): number => drawingHeight(t, BRACKET);
+
+/** The full set of sizes for the tall images. Fewer rounds, bigger letters. */
+export function tallBracket(rounds: number): BracketShape {
+  const two = rounds === 2;
+  return { ...BRACKET, width: IMAGE_WIDTH - PAD * 2, headingSize: two ? 36 : 29, join: two ? 88 : 48, size: two ? 34 : 27, label: 38 };
 }
 
 /** The tallest an image is allowed to be. */
@@ -79,6 +83,9 @@ export interface SharePage {
   blocks: RoundBlock[];
   /** The knockout drawn as a bracket, instead of a list of rounds. */
   bracket?: boolean;
+  /** The whole tournament on one landscape page, instead of either. */
+  overview?: Overview;
+  width: number;
   /** Exact pixel height of the finished image. */
   height: number;
   /** The rounds this image covers, for its label: "Rounds 1–4". */
@@ -170,15 +177,19 @@ export function paginate(t: Tournament): SharePage[] {
     first,
     blocks: [],
     bracket: true,
+    width: IMAGE_WIDTH,
     height: chrome(t, first) + bracketHeight(t),
     fromRound: 0,
     toRound: 0,
   });
   // When the bracket is the whole tournament, one drawing says it all.
   if (t.format === "knockout" && t.rounds.length > 0) return [drawing(true, 1)];
+  const page = overview(t);
+  if (page) return [{ number: 1, total: 1, first: true, blocks: [], overview: page, width: A4.width, height: A4.height, fromRound: 0, toRound: 0 }];
   const lists = paginateRounds(t);
-  // After a group stage it joins the lists as soon as it is drawn.
-  if (!t.rounds.some((r) => r.ko) || bracket(t).length < 2) return lists;
+  // After a group stage it follows the lists, from the start: matches not drawn
+  // yet say who they wait for.
+  if (t.rounds.length === 0 || bracket(t).length < 2) return lists;
   const total = lists.length + 1;
   return [...lists.map((p) => ({ ...p, total })), drawing(false, total)];
 }
@@ -207,6 +218,7 @@ function paginateRounds(t: Tournament): SharePage[] {
       total: pages.length,
       first,
       blocks,
+      width: IMAGE_WIDTH,
       height: chrome(t, first) + blocks.reduce((sum, b) => sum + blockHeight(b), 0),
       fromRound: rounds.length ? Math.min(...rounds) : 0,
       toRound: rounds.length ? Math.max(...rounds) : 0,

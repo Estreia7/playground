@@ -59,7 +59,7 @@ export function FormatSheet({ tournament: x, onClose }: { tournament: Tournament
   }
 
   return (
-    <Sheet title={t("format.change")} onClose={onClose} tall>
+    <Sheet title={t("format.change")} onClose={onClose}>
       <p className="text-sm leading-snug text-pd-muted">{t(drawn ? "format.redraw" : "format.noDraw")}</p>
 
       <div role="radiogroup" aria-label={t("new.format")}>

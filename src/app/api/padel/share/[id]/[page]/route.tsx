@@ -7,6 +7,7 @@ import { translate, type Key, type Lang } from "../../../../../padel/ui/i18n.ts"
 import { venueName, type Club, type Match, type Tournament } from "../../../../../padel/core/types.ts";
 import { shortDate } from "../../../../../padel/core/when.ts";
 import { BracketDrawing } from "../../../bracketImage.tsx";
+import { OverviewPage } from "../../../overviewImage.tsx";
 import { groupName, roundTitle } from "../../../../../padel/ui/stage.ts";
 
 export const dynamic = "force-dynamic";
@@ -59,8 +60,13 @@ export async function GET(request: Request, ctx: Ctx) {
   const t = (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
   const nameOf = (pid: string) => club.players.find((p) => p.id === pid)?.name ?? "?";
 
-  return new ImageResponse(<Sheet club={club} tournament={tournament} page={current} assets={a} t={t} lang={lang} nameOf={nameOf} />, {
-    width: IMAGE_WIDTH,
+  const image = current.overview ? (
+    <OverviewPage tournament={tournament} layout={current.overview} assets={a} t={t} lang={lang} nameOf={nameOf} />
+  ) : (
+    <Sheet club={club} tournament={tournament} page={current} assets={a} t={t} lang={lang} nameOf={nameOf} />
+  );
+  return new ImageResponse(image, {
+    width: current.width,
     height: current.height,
     fonts: [
       { name: "Geist", data: a.semiBold, weight: 600, style: "normal" },
