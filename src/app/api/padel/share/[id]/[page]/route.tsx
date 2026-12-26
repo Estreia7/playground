@@ -1,12 +1,13 @@
 import { ImageResponse } from "next/og";
 import { readClub } from "../../../store.ts";
-import { ACCENT, Details, INK, LINE, Logo, MUTED, PAGE, loadAssets, type Assets, type T } from "../../../imageParts.tsx";
+import { ACCENT, Details, INK, LINE, Logo, MUTED, PAGE, face, loadAssets, type Assets, type T } from "../../../imageParts.tsx";
 import { requireOrganiser, unauthorized } from "../../../auth.ts";
 import { IMAGE_WIDTH, PAD, SIZE, hasDetails, paginate, type RoundBlock, type SharePage } from "../../../../../padel/share/paginate.ts";
 import { translate, type Key, type Lang } from "../../../../../padel/ui/i18n.ts";
 import { venueName, type Club, type Match, type Tournament } from "../../../../../padel/core/types.ts";
 import { shortDate } from "../../../../../padel/core/when.ts";
 import { BracketDrawing } from "../../../bracketImage.tsx";
+import { arena } from "../../../arena.ts";
 import { OverviewPage } from "../../../overviewImage.tsx";
 import { groupName, roundTitle } from "../../../../../padel/ui/stage.ts";
 
@@ -61,7 +62,7 @@ export async function GET(request: Request, ctx: Ctx) {
   const nameOf = (pid: string) => club.players.find((p) => p.id === pid)?.name ?? "?";
 
   const image = current.overview ? (
-    <OverviewPage tournament={tournament} layout={current.overview} assets={a} t={t} lang={lang} nameOf={nameOf} />
+    <OverviewPage tournament={tournament} layout={current.overview} arena={await arena(current.overview.header)} faces={await facesOf(club, tournament)} assets={a} t={t} lang={lang} nameOf={nameOf} />
   ) : (
     <Sheet club={club} tournament={tournament} page={current} assets={a} t={t} lang={lang} nameOf={nameOf} />
   );
@@ -71,6 +72,7 @@ export async function GET(request: Request, ctx: Ctx) {
     fonts: [
       { name: "Geist", data: a.semiBold, weight: 600, style: "normal" },
       { name: "Geist", data: a.extraBold, weight: 800, style: "normal" },
+      { name: "Chakra", data: a.sport, weight: 700, style: "normal" },
     ],
     headers: {
       // The tournament changes as scores come in, and the URL is stable, so
@@ -80,6 +82,12 @@ export async function GET(request: Request, ctx: Ctx) {
       "Content-Disposition": `inline; filename="padel-jogos-${number}.png"`,
     },
   });
+}
+
+/** The players' photos, by id, for those who have one. */
+async function facesOf(club: Club, x: Tournament): Promise<Record<string, string>> {
+  const all = await Promise.all(x.playerIds.map(async (id) => [id, await face(club.players.find((p) => p.id === id)?.photo)] as const));
+  return Object.fromEntries(all.flatMap(([id, src]) => (src ? [[id, src]] : [])));
 }
 
 /* ── the image ─────────────────────────────────────────────── */

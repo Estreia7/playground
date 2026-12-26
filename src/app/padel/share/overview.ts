@@ -12,9 +12,13 @@ import type { Round, Tournament } from "../core/types.ts";
    images. Like paginate.ts, every height is worked out and none is measured:
    every line of text in the image is a single line. */
 
-export const A4 = { width: 1754, height: 1240, pad: 56, header: 176, footer: 60, gap: 44 } as const;
-/** What is left for the content, between the header and the footer. */
-export const BODY = A4.height - A4.header - A4.footer - 20;
+export const A4 = { width: 1754, height: 1240, pad: 52, footer: 56, gap: 40 } as const;
+/** The photo at the top, tall when there is room for it. A bigger tournament
+    gives most of it up rather than its letters. */
+export const HEADERS = [300, 186] as const;
+/** Below this, names are worth more than the tall photo. */
+const COMFORT = 26;
+const bodyOf = (header: number) => A4.height - header - A4.footer - 28;
 
 /** The sizes a knockout drawing is made with. */
 export interface BracketShape {
@@ -33,6 +37,9 @@ export interface BracketShape {
 }
 
 export interface Overview {
+  header: number;
+  /** What is left for the content, between the header and the footer. */
+  body: number;
   /** The group rounds, in one column or two. */
   columns: Round[][];
   /** Width of the matches' side, and of the other one. */
@@ -44,8 +51,8 @@ export interface Overview {
 
 /** Letters small enough for a text to fit its space on one line, never bigger
     than `size`. Geist's letters are a little over half as wide as they are tall. */
-export const fitText = (text: string, width: number, size: number): number =>
-  Math.min(size, Math.max(14, Math.floor(width / (text.length * 0.555))));
+export const fitText = (text: string, width: number, size: number, letter = 0.555): number =>
+  Math.min(size, Math.max(14, Math.floor(width / (text.length * letter))));
 
 export const lineOf = (size: number) => Math.ceil(size * 1.2);
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
@@ -62,7 +69,7 @@ type Games = Overview["games"];
 export const gamesHeight = (rounds: Round[], g: Games): number =>
   sum(rounds.map((r) => g.heading + r.matches.length * (g.row + g.gap))) + Math.max(0, rounds.length - 1) * g.roundGap;
 
-function gamesFit(rounds: Round[], width: number): Pick<Overview, "columns" | "games"> | null {
+function gamesFit(rounds: Round[], width: number, body: number): Pick<Overview, "columns" | "games"> | null {
   const matches = (rs: Round[]) => sum(rs.map((r) => r.matches.length));
   for (let size = 34; size >= 19; size--) {
     const line = lineOf(size);
@@ -71,7 +78,7 @@ function gamesFit(rounds: Round[], width: number): Pick<Overview, "columns" | "g
     const splits = [[rounds], ...(size > 20 ? [] : rounds.slice(1).map((_, i) => [rounds.slice(0, i + 1), rounds.slice(i + 1)]))];
     const tallest = (cols: Round[][]) => Math.max(...cols.map((c) => gamesHeight(c, games)));
     const columns = splits.reduce((a, b) => (tallest(b) < tallest(a) ? b : a));
-    const spare = BODY - tallest(columns);
+    const spare = body - tallest(columns);
     if (spare < 0) continue;
     // A small tournament breathes instead of leaving the page half empty.
     return { columns, games: { ...games, row: games.row + Math.min(36, Math.floor(spare / Math.max(...columns.map(matches), 1))) } };
@@ -87,7 +94,7 @@ export function groupsHeight(t: Tournament, g: Overview["groups"]): number {
   return h;
 }
 
-function sideFit(t: Tournament, width: number): Pick<Overview, "groups" | "bracket" | "side"> | null {
+function sideFit(t: Tournament, width: number, body: number): Pick<Overview, "groups" | "bracket" | "side"> | null {
   const rounds = bracket(t).length;
   const cols = (t.groups ?? []).length > 1 ? 2 : 1;
   for (let s = 28; s >= 18; s--) {
@@ -108,7 +115,7 @@ function sideFit(t: Tournament, width: number): Pick<Overview, "groups" | "brack
       size,
       label: 0,
     };
-    const spare = BODY - groupsHeight(t, groups) - legend - drawingHeight(t, shape);
+    const spare = body - groupsHeight(t, groups) - legend - drawingHeight(t, shape);
     if (spare < 0) continue;
     // What is left over goes to the groups first, then to the final stage.
     const rowsOf = (g: typeof groups) => (groupsHeight(t, { ...g, row: g.row + 1 }) - groupsHeight(t, g)) || 1;
@@ -127,7 +134,11 @@ export function overview(t: Tournament): Overview | null {
   const stages = bracket(t).length;
   if (t.format !== "groups" || !t.groups?.length || rounds.length === 0 || stages === 0) return null;
   const width = stages === 3 ? 780 : 660;
-  const side = sideFit(t, width);
-  const games = gamesFit(rounds, A4.width - A4.pad * 2 - A4.gap - width);
-  return side && games && { ...games, ...side };
+  for (const header of HEADERS) {
+    const body = bodyOf(header);
+    const side = sideFit(t, width, body);
+    const games = gamesFit(rounds, A4.width - A4.pad * 2 - A4.gap - width, body);
+    if (side && games && (games.games.size >= COMFORT || header === HEADERS[HEADERS.length - 1])) return { header, body, ...games, ...side };
+  }
+  return null;
 }

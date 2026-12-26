@@ -11,16 +11,22 @@ import type { Tournament } from "../../padel/core/types.ts";
    worked-out position, so the lines always meet the cards. The sizes come from
    outside: the same drawing fills a tall image or a corner of a landscape page. */
 
+/** On the landscape page it sits on a dark court: white cards once drawn, glass
+    before, and the final in the colour of the ball. */
+export const NIGHT = { ball: "#d9f24b", ink: "#061241", glass: "rgba(4,13,56,0.62)", soft: "#cdd8ff" } as const;
+
 export function BracketDrawing({
   tournament: x,
   t,
   nameOf,
   shape = tallBracket(bracket(x).length),
+  night = false,
 }: {
   tournament: Tournament;
   t: T;
   nameOf: (id: string) => string;
   shape?: BracketShape;
+  night?: boolean;
 }) {
   const rounds = bracket(x);
   const others = placementSlots(x);
@@ -35,7 +41,7 @@ export function BracketDrawing({
   const at = (i: number) => (others.length === 1 ? { c: cols - 1, r: 0 } : { c: i % cols, r: Math.floor(i / cols) });
 
   const line = (key: string, l: number, top: number, width: number, height: number) => (
-    <div key={key} style={{ position: "absolute", left: l, top, width, height, background: "#b9c6ee" }} />
+    <div key={key} style={{ position: "absolute", left: l, top, width, height, background: night ? "rgba(255,255,255,0.55)" : "#b9c6ee" }} />
   );
   const heading = (key: string, text: string, l: number, top: number, strong: boolean) => (
     <div
@@ -50,7 +56,8 @@ export function BracketDrawing({
         alignItems: "center",
         fontSize: shape.headingSize,
         fontWeight: 800,
-        color: strong ? ACCENT : INK,
+        ...(night && { fontFamily: "Chakra", textTransform: "uppercase" as const }),
+        color: night ? (strong ? NIGHT.ball : "#ffffff") : strong ? ACCENT : INK,
         whiteSpace: "nowrap",
       }}
     >
@@ -87,6 +94,7 @@ export function BracketDrawing({
             width={colW}
             shape={shape}
             full={shape.label === 0 && cols < 3}
+            night={night}
             final={c === cols - 1}
           />
         )),
@@ -96,7 +104,7 @@ export function BracketDrawing({
         const top = below + r * (HEAD + H + GAP);
         return [
           heading("o" + i, slotTitle(t, s.ko, s.place), left(c), top, false),
-          <Card key={"p" + i} slot={s} t={t} nameOf={nameOf} left={left(c)} top={top + HEAD} width={colW} shape={shape} full={shape.label === 0 && cols < 3} final={false} />,
+          <Card key={"p" + i} slot={s} t={t} nameOf={nameOf} left={left(c)} top={top + HEAD} width={colW} shape={shape} full={shape.label === 0 && cols < 3} night={night} final={false} />,
         ];
       })}
     </div>
@@ -112,6 +120,7 @@ function Card({
   width,
   shape,
   full,
+  night,
   final,
 }: {
   slot: Slot;
@@ -123,10 +132,13 @@ function Card({
   shape: BracketShape;
   /** Room to say "1st in Group A" instead of "1st A". */
   full: boolean;
+  night: boolean;
   final: boolean;
 }) {
   const { size, label, match: H } = shape;
   const tight = label === 0;
+  const lit = night && final;
+  const [strong, weak] = lit ? [NIGHT.ink, "#4a5a12"] : night && !slot.match ? ["#ffffff", NIGHT.soft] : [night ? NIGHT.ink : INK, MUTED];
   const m = slot.match;
   const waits = m ? null : full && slot.seeds ? slot.seeds.map((s) => seedPlace(t, s)) : feederNames(t, slot);
   const court = m && t("t.court", { n: m.court });
@@ -136,7 +148,7 @@ function Card({
     const ids = m ? (i === 0 ? m.a : m.b) : null;
     const [own, other] = m ? (i === 0 ? [m.scoreA, m.scoreB] : [m.scoreB, m.scoreA]) : [null, null];
     const won = own !== null && other !== null && own > other;
-    const color = !ids || (scored && !won) ? MUTED : INK;
+    const color = !ids && lit ? strong : !ids || (scored && !won) ? weak : strong;
     return (
       <div style={{ height: tight ? (H - 8) / 2 : 88, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", color, fontSize: ids ? size : size - (tight ? 1 : 4), fontWeight: won ? 800 : 600, lineHeight: 1.18 }}>
@@ -146,7 +158,7 @@ function Card({
             </div>
           ))}
         </div>
-        {scored && <div style={{ fontSize: size + (tight ? 6 : 10), fontWeight: 800, color: won ? ACCENT : MUTED }}>{String(own)}</div>}
+        {scored && <div style={{ fontSize: size + (tight ? 6 : 10), fontWeight: 800, ...(night && { fontFamily: "Chakra" }), color: won ? (lit ? strong : ACCENT) : weak }}>{String(own)}</div>}
       </div>
     );
   };
@@ -161,16 +173,16 @@ function Card({
         display: "flex",
         flexDirection: "column",
         padding: tight ? "0 14px" : "0 20px",
-        borderRadius: tight ? 18 : 26,
-        background: m ? "#ffffff" : "#f8f9fc",
-        border: `${final && !tight ? 4 : 2}px ${m || final ? "solid" : "dashed"} ${final ? ACCENT : m ? LINE : "#c6cbd8"}`,
+        borderRadius: night ? 10 : tight ? 18 : 26,
+        background: lit ? NIGHT.ball : m ? "#ffffff" : night ? NIGHT.glass : "#f8f9fc",
+        border: `${final && !tight ? 4 : 2}px ${m || final ? "solid" : "dashed"} ${lit ? NIGHT.ball : final ? ACCENT : m ? LINE : night ? "rgba(255,255,255,0.38)" : "#c6cbd8"}`,
       }}
     >
       {!tight && (
         <div style={{ height: label, display: "flex", alignItems: "flex-end", fontSize: 23, fontWeight: 600, color: ACCENT }}>{court ?? ""}</div>
       )}
       {side(0)}
-      <div style={{ height: 2, background: LINE }} />
+      <div style={{ height: 2, background: lit ? "rgba(6,18,65,0.22)" : night && !m ? "rgba(255,255,255,0.18)" : LINE }} />
       {side(1)}
       {/* No strip of its own: it waits on the middle line, where no name reaches. */}
       {tight && court && !scored && (
@@ -184,7 +196,7 @@ function Card({
             alignItems: "center",
             padding: "0 10px",
             borderRadius: 9,
-            background: INK,
+            background: night ? NIGHT.ink : INK,
             color: "#ffffff",
             fontSize: 16,
             fontWeight: 800,

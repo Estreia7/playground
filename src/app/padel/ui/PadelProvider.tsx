@@ -78,7 +78,9 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) throw new Error(String(res.status));
       setLocked(false);
       const json = (await res.json()) as { club: Club };
-      if (generation.current === started) setClub(json.club);
+      // The same club read again keeps its identity, so nothing on screen redraws
+      // or fetches again just because time went by.
+      if (generation.current === started) setClub((was) => (was && JSON.stringify(was) === JSON.stringify(json.club) ? was : json.club));
       setLoadError(false);
     } catch {
       setLoadError(true);

@@ -4,7 +4,7 @@ import { EMPTY_CLUB, type Club, type Tournament } from "../src/app/padel/core/ty
 import { apply, type Action, type Env } from "../src/app/padel/core/actions.ts";
 import { groupShapes } from "../src/app/padel/core/groups.ts";
 import { rngFromSeed } from "../src/app/padel/core/schedule.ts";
-import { A4, BODY, drawingHeight, gamesHeight, groupsHeight, overview } from "../src/app/padel/share/overview.ts";
+import { A4, drawingHeight, gamesHeight, groupsHeight, overview } from "../src/app/padel/share/overview.ts";
 import { paginate } from "../src/app/padel/share/paginate.ts";
 
 /* One landscape page with the matches, the groups and the final stage. A page
@@ -59,8 +59,8 @@ test("whatever the groups, a page only exists if all of it fits, each match once
             continue;
           }
           some++;
-          for (const c of o.columns) assert.ok(gamesHeight(c, o.games) <= BODY);
-          assert.ok(groupsHeight(t, o.groups) + o.side.legend + drawingHeight(t, o.bracket) <= BODY);
+          for (const c of o.columns) assert.ok(gamesHeight(c, o.games) <= o.body);
+          assert.ok(groupsHeight(t, o.groups) + o.side.legend + drawingHeight(t, o.bracket) <= o.body);
           const drawn = o.columns.flat().flatMap((x) => x.matches.map((m) => m.id));
           const all = t.rounds.filter((x) => !x.ko).flatMap((x) => x.matches.map((m) => m.id));
           assert.deepEqual([...drawn].sort(), [...all].sort());

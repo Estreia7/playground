@@ -26,6 +26,8 @@ export type T = (key: Key, vars?: Record<string, string | number>) => string;
 export interface Assets {
   semiBold: ArrayBuffer;
   extraBold: ArrayBuffer;
+  /** The live screen's scoreboard face, for the landscape page. */
+  sport: ArrayBuffer;
   logo: string;
 }
 
@@ -38,14 +40,16 @@ export function loadAssets(): Promise<Assets> {
     assets = (async () => {
       const dir = path.join(process.cwd(), "src", "app", "padel", "share", "fonts");
       const toBuffer = (b: Buffer): ArrayBuffer => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
-      const [semi, extra, logo] = await Promise.all([
+      const [semi, extra, sport, logo] = await Promise.all([
         fs.readFile(path.join(dir, "Geist-SemiBold.ttf")),
         fs.readFile(path.join(dir, "Geist-ExtraBold.ttf")),
+        fs.readFile(path.join(dir, "ChakraPetch-Bold.ttf")),
         fs.readFile(path.join(process.cwd(), "public", "padel-logo-128.png")),
       ]);
       return {
         semiBold: toBuffer(semi),
         extraBold: toBuffer(extra),
+        sport: toBuffer(sport),
         logo: "data:image/png;base64," + logo.toString("base64"),
       };
     })().catch((error) => {

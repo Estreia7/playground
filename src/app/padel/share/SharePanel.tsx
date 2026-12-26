@@ -30,13 +30,21 @@ import { nextKnockout } from "../core/groups.ts";
 type Status = "idle" | "busy" | "copied" | "saved" | "failed";
 
 interface Loaded {
+  /** The pages it was drawn from. An older picture may stay on screen while the
+      new one is made, but it is never the one that gets sent. */
+  of: SharePage[];
   url: string;
   blob: Blob;
 }
 
 export function SharePanel({ tournament, onClose }: { tournament: Tournament; onClose: () => void }) {
-  const { t, lang } = usePadel();
-  const pages = useMemo(() => paginate(tournament), [tournament]);
+  const { t, lang, club } = usePadel();
+  // Everything an image shows. While it stays the same the images do too,
+  // whatever else changes in the club meanwhile.
+  const { invites: _invites, live: _live, changes: _changes, ...shows } = tournament;
+  const version = JSON.stringify([shows, tournament.playerIds.map((id) => club?.players.find((p) => p.id === id)).map((p) => [p?.name, p?.photo])]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the version stands for the tournament
+  const pages = useMemo(() => paginate(tournament), [version]);
   const rev = revision(tournament);
   const hasMatches = pages.some((p) => p.overview || p.bracket || p.blocks.length > 0);
   // Mexicano rounds and the knockout are drawn as the evening goes on, unless
@@ -51,6 +59,7 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
   const [canShareFiles, setCanShareFiles] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const urls = useRef(new Map<number, string>());
 
   const path = useCallback(
     (n: number, withRevision: boolean) =>
@@ -58,20 +67,20 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
     [tournament.id, lang, rev],
   );
 
-  // Fetch every image once, and again if the tournament or language changes.
+  // Fetch every image once, and again only if what it shows or the language changes.
   useEffect(() => {
     let cancelled = false;
-    const urls: string[] = [];
-    setImages({});
-
     pages.forEach(async (page) => {
       try {
         const res = await fetch(path(page.number, true), { cache: "no-store" });
         if (!res.ok) throw new Error(String(res.status));
         const blob = await res.blob();
+        if (cancelled) return;
+        const old = urls.current.get(page.number);
         const url = URL.createObjectURL(blob);
-        urls.push(url);
-        if (!cancelled) setImages((prev) => ({ ...prev, [page.number]: { url, blob } }));
+        urls.current.set(page.number, url);
+        setImages((prev) => ({ ...prev, [page.number]: { url, blob, of: pages } }));
+        if (old) window.setTimeout(() => URL.revokeObjectURL(old), 1000);
       } catch {
         if (!cancelled) setImages((prev) => ({ ...prev, [page.number]: "error" }));
       }
@@ -79,9 +88,12 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
 
     return () => {
       cancelled = true;
-      urls.forEach((u) => URL.revokeObjectURL(u));
     };
   }, [pages, path]);
+  useEffect(() => {
+    const made = urls.current;
+    return () => made.forEach((u) => URL.revokeObjectURL(u));
+  }, []);
 
   // Can this device hand files to another app? Phones can; most desktops cannot.
   useEffect(() => {
@@ -106,13 +118,13 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
   const blobFor = useCallback(
     (n: number): Promise<Blob> => {
       const have = images[n];
-      if (have && have !== "error") return Promise.resolve(have.blob);
+      if (have && have !== "error" && have.of === pages) return Promise.resolve(have.blob);
       return fetch(path(n, true), { cache: "no-store" }).then((r) => {
         if (!r.ok) throw new Error(String(r.status));
         return r.blob();
       });
     },
-    [images, path],
+    [images, pages, path],
   );
 
   const save = useCallback(
@@ -178,7 +190,10 @@ export function SharePanel({ tournament, onClose }: { tournament: Tournament; on
   }, [path, say, t]);
 
   const shown = viewing === null ? undefined : images[viewing];
-  const ready = pages.every((p) => images[p.number] && images[p.number] !== "error");
+  const ready = pages.every((p) => {
+    const image = images[p.number];
+    return image && image !== "error" && image.of === pages;
+  });
 
   return (
     <Sheet
