@@ -49,8 +49,8 @@ export function roundTitle(t: T, r: Pick<Round, "n" | "ko">): string {
 }
 
 /** Who will play a match that isn't drawn yet: "Winner SF 1", "Loser SF 2", "1st A". */
-export function feederNames(t: T, s: Pick<Slot, "ko" | "index" | "place" | "seeds">): [string, string] {
-  if (s.seeds) return [seedName(t, s.seeds[0]), seedName(t, s.seeds[1])];
+export function feederNames(t: T, s: Pick<Slot, "ko" | "index" | "place" | "seeds">, seed = seedName): [string, string] {
+  if (s.seeds) return [seed(t, s.seeds[0]), seed(t, s.seeds[1])];
   const f = feeders(s);
   const stage = f.place === 1 ? t(koKey(f.ko, ".short")) : t("place.short", { a: f.place, b: f.place + f.ko - 1 });
   const name = (n: number) => t(f.won ? "slot.winner" : "slot.loser", { game: `${stage} ${n}` });

@@ -2,7 +2,7 @@
 
 import { usePadel } from "./PadelProvider";
 import { Place } from "./parts";
-import { feederNames, groupName, slotTitle, throughText } from "./stage.ts";
+import { feederNames, groupName, seedPlace, slotTitle, throughText } from "./stage.ts";
 import { goingThrough, koSize } from "../core/groups.ts";
 import { bracket, placementSlots } from "../core/live.ts";
 import { average, diff, groupTable, isScored, standings } from "../core/standings.ts";
@@ -74,8 +74,9 @@ export function StandingsTable({ tournament: x, nameOf, me }: Props) {
 }
 
 /* Groups + knockout: one small table per group, the pairs going through
-   marked, then the knockout as it stands — played, drawn, or still to come. */
-export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }: Props & { organiser?: boolean }) {
+   marked, then the knockout as it stands — played, drawn, or still to come.
+   `part` shows only one of the two, the final phase without its heading. */
+export function GroupsStandings({ tournament: x, nameOf, me, organiser = false, part }: Props & { organiser?: boolean; part?: "groups" | "final" }) {
   const { t } = usePadel();
   const on = goingThrough(x);
   const first = koSize(x);
@@ -91,7 +92,7 @@ export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }
 
   return (
     <>
-      {grouped && (
+      {grouped && part !== "final" && (
         <>
           <div className="space-y-5">
             {(x.groups ?? []).map((_, g) => (
@@ -141,57 +142,63 @@ export function GroupsStandings({ tournament: x, nameOf, me, organiser = false }
         </>
       )}
 
-      <h2 className={`mb-2 ${grouped ? "mt-7" : ""} text-sm font-semibold uppercase tracking-wider text-pd-muted`}>
-        {t(grouped ? "t.knockout" : "share.bracket")}
-      </h2>
-      <ol className="space-y-4">
-        {stages.map((slots, i) => {
-          const { ko, place } = slots[0];
-          const r = slots[0].match;
-          return (
-            <li key={`${ko}-${place ?? 1}`}>
-              <p className={`mb-1.5 text-base font-bold ${r ? "text-pd-accent" : "text-pd-muted"}`}>{slotTitle(t, ko, place)}</p>
-              {r ? (
-                <ul className="space-y-2">
-                  {slots.map(({ match: m }) => {
-                    if (!m) return null;
-                    const won = isScored(m) ? ((m.scoreA as number) > (m.scoreB as number) ? "a" : "b") : null;
-                    const side = (ids: readonly string[], score: number | null, win: boolean) => (
-                      <div className="flex items-center gap-3">
-                        <span className={`min-w-0 flex-1 truncate ${win ? "font-bold text-pd-ink" : won ? "text-pd-muted" : "text-pd-ink"}`}>
-                          {pair(ids)}
-                        </span>
-                        <span className={`w-8 shrink-0 text-right text-lg font-bold tabular-nums ${win ? "text-pd-accent" : "text-pd-muted"}`}>
-                          {score ?? "–"}
-                        </span>
-                      </div>
-                    );
-                    return (
-                      <li key={m.id} className="space-y-1 rounded-xl border border-pd-line bg-pd-card px-4 py-3">
-                        {side(m.a, m.scoreA, won === "a")}
-                        {side(m.b, m.scoreB, won === "b")}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <ul className="space-y-2">
-                  {slots.map((s) => (
-                    <li key={s.index} className="space-y-1 rounded-xl border border-dashed border-pd-line px-4 py-3 text-sm text-pd-muted">
-                      {feederNames(t, s).map((name, k) => (
-                        <p key={k}>{name}</p>
+      {part === "groups" ? null : (
+        <>
+          {!part && (
+            <h2 className={`mb-2 ${grouped ? "mt-7" : ""} text-sm font-semibold uppercase tracking-wider text-pd-muted`}>
+              {t(grouped ? "t.knockout" : "share.bracket")}
+            </h2>
+          )}
+          <ol className="space-y-4">
+            {stages.map((slots, i) => {
+              const { ko, place } = slots[0];
+              const r = slots[0].match;
+              return (
+                <li key={`${ko}-${place ?? 1}`}>
+                  <p className={`mb-1.5 text-base font-bold ${r ? "text-pd-accent" : "text-pd-muted"}`}>{slotTitle(t, ko, place)}</p>
+                  {r ? (
+                    <ul className="space-y-2">
+                      {slots.map(({ match: m }) => {
+                        if (!m) return null;
+                        const won = isScored(m) ? ((m.scoreA as number) > (m.scoreB as number) ? "a" : "b") : null;
+                        const side = (ids: readonly string[], score: number | null, win: boolean) => (
+                          <div className="flex items-center gap-3">
+                            <span className={`min-w-0 flex-1 truncate ${win ? "font-bold text-pd-ink" : won ? "text-pd-muted" : "text-pd-ink"}`}>
+                              {pair(ids)}
+                            </span>
+                            <span className={`w-8 shrink-0 text-right text-lg font-bold tabular-nums ${win ? "text-pd-accent" : "text-pd-muted"}`}>
+                              {score ?? "–"}
+                            </span>
+                          </div>
+                        );
+                        return (
+                          <li key={m.id} className="space-y-1 rounded-xl border border-pd-line bg-pd-card px-4 py-3">
+                            {side(m.a, m.scoreA, won === "a")}
+                            {side(m.b, m.scoreB, won === "b")}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <ul className="space-y-2">
+                      {slots.map((s) => (
+                        <li key={s.index} className="space-y-1 rounded-xl border border-dashed border-pd-line px-4 py-3 text-sm text-pd-muted">
+                          {feederNames(t, s, seedPlace).map((name, k) => (
+                            <p key={k}>{name}</p>
+                          ))}
+                        </li>
                       ))}
-                    </li>
-                  ))}
-                  {i === 0 && grouped && <li className="text-sm text-pd-muted">{t("t.koWaitGroups")}</li>}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {organiser && grouped && x.rounds.some((r) => r.ko === first) && !x.rounds.some((r) => r.ko && r.matches.some(isScored)) && (
-        <p className="mt-3 text-sm text-pd-muted">{t("t.koHint")}</p>
+                      {i === 0 && grouped && <li className="text-sm text-pd-muted">{t("t.koWaitGroups")}</li>}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {organiser && grouped && x.rounds.some((r) => r.ko === first) && !x.rounds.some((r) => r.ko && r.matches.some(isScored)) && (
+            <p className="mt-3 text-sm text-pd-muted">{t("t.koHint")}</p>
+          )}
+        </>
       )}
     </>
   );

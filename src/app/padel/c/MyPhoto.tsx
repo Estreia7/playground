@@ -30,14 +30,19 @@ export function MyPhoto({ snap, token, onSnap }: { snap: Ok; token: string; onSn
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="group shrink-0 text-center" aria-label={photo ? t("photo.change") : t("photo.add")}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="group shrink-0 text-center"
+        aria-label={photo ? t("photo.change") : t("photo.add")}
+      >
         <span className="relative mx-auto block w-fit">
-          <Avatar name={name} photo={photo} size={72} className="ring-4 ring-white" />
+          <Avatar name={name} photo={photo} size={60} className="ring-4 ring-white" />
           <span className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-pd-ink text-white ring-2 ring-white group-active:bg-pd-ink-press">
             <IconCamera size={17} />
           </span>
         </span>
-        {!photo && <span className="mt-2 block text-xs font-semibold text-pd-accent">{t("photo.add")}</span>}
+        {!photo && <span className="mt-1.5 block text-xs font-semibold text-pd-accent">{t("photo.add")}</span>}
       </button>
       {open && (
         <Sheet title={t("photo.title")} onClose={() => setOpen(false)}>
