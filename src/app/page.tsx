@@ -10,14 +10,6 @@ const experiments = [
     image: "/reorgsi-cover.svg",
   },
   {
-    title: "Padel — torneios e ranking",
-    description:
-      "Americano, Mexicano or fixed teams for any number of players: the draw, big score entry built for the phone at the court, and a club ranking that updates after every tournament.",
-    href: "/padel",
-    status: "live" as const,
-    image: "/padel-cover.svg",
-  },
-  {
     title: "Crypto Desk — markets, cycles & on-chain",
     description:
       "Top-100 coins with RSI and Bull Market Support signals, TradingView charts with a coin list, Bitcoin's bull and bear cycles compared, STH-SOPR, live XRP exchange flows and NUPL.",

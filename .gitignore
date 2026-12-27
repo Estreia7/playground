@@ -54,7 +54,7 @@ next-env.d.ts
 # FX Lab runtime data (candles, alerts, paper account) — downloaded, not source.
 /storage/fx
 
-# Padel club data (players, tournaments, scores) — runtime data, not source.
+# Copy of the padel data from before it moved to its own folder. Personal data: never commit.
 /storage/padel
 
 # Crypto Desk runtime data (price history caches, XRP flow buckets) — downloaded, not source.
