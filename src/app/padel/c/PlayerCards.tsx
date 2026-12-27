@@ -7,7 +7,7 @@ import { Place, Section } from "../ui/parts";
 import { IconCalendar, IconLive, IconPin, IconShuffle } from "../ui/art";
 import { groupName, matchTitle } from "../ui/stage.ts";
 import { arrivalTime, daysBetween, leaf, longDate, today } from "../core/when.ts";
-import { average, diff, groupTable, isScored, standings } from "../core/standings.ts";
+import { average, diff, groupTable, isScored, finalPlaces, standings } from "../core/standings.ts";
 import { shownPlace, tallyWinRate, type Result } from "../core/playerStats.ts";
 import type { InviteSnapshot } from "../core/invite.ts";
 import { RulesBoard, useRuleRows } from "../ui/Rules";
@@ -159,7 +159,7 @@ export function Standing({ snap }: { snap: Ok }) {
   const line = table.lines[i];
   if (!line || line.played === 0) return null;
   const d = diff(line);
-  const place = i + 1;
+  const place = over ? finalPlaces(x, (id) => snap.names[id] ?? "?").placed[i].place : i + 1;
 
   return (
     <section className="mb-6 flex items-center gap-4 rounded-2xl border border-pd-line bg-pd-card p-4">

@@ -66,6 +66,8 @@ export type Action =
   | { type: "savePlayer"; playerId?: string; name: string; phone?: string; email?: string }
   /** Points a player at a stored photo, or at none. */
   | { type: "setPhoto"; playerId: string; photo: string | null }
+  /** The winners' photo of a finished tournament, or none. */
+  | { type: "setWinnersPhoto"; tournamentId: string; photo: string | null }
   /** A player saying yes through their personal link. */
   | { type: "acceptInvite"; token: string }
   /** The organiser marking someone as confirmed (they said yes in person), or not. */
@@ -127,6 +129,7 @@ export type ErrorCode =
   | "badPhoto"
   | "badWhen"
   | "notPending"
+  | "notFinished"
   | "hasScores"
   | "rulesLocked"
   | "drawLocked"
@@ -151,6 +154,7 @@ export const cleanName = (s: unknown) => (typeof s === "string" ? s.replace(/\s+
 
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
 
+const PHOTO_ID = /^[\w-]{20}$/;
 const FORMATS: Format[] = ["americano", "mexicano", "teams", "groups", "knockout"];
 const PLACEMENTS: Placement[] = ["none", "third", "all"];
 
@@ -210,7 +214,7 @@ export function apply(club: Club, action: Action, env: Env): Result {
       return savePlayer(club, action, env);
     case "setPhoto": {
       const { playerId, photo } = action;
-      if (photo !== null && (typeof photo !== "string" || !/^[\w-]{20}$/.test(photo))) return fail("badPhoto");
+      if (photo !== null && (typeof photo !== "string" || !PHOTO_ID.test(photo))) return fail("badPhoto");
       if (!club.players.some((p) => p.id === playerId)) return fail("notFound");
       const players = club.players.map((p) => {
         if (p.id !== playerId) return p;
@@ -219,6 +223,16 @@ export function apply(club: Club, action: Action, env: Env): Result {
         return photo ? { ...rest, photo } : rest;
       });
       return { ok: true, club: { ...club, players }, id: playerId };
+    }
+    case "setWinnersPhoto": {
+      const { photo } = action;
+      const t = club.tournaments.find((x) => x.id === action.tournamentId);
+      if (!t) return fail("notFound");
+      if (photo !== null && (typeof photo !== "string" || !PHOTO_ID.test(photo))) return fail("badPhoto");
+      if (t.status !== "finished") return fail("notFinished");
+      const { winnersPhoto: _old, ...rest } = t;
+      void _old;
+      return { ok: true, club: replace(club, photo ? { ...rest, winnersPhoto: photo } : rest), id: t.id };
     }
     case "acceptInvite":
       return acceptInvite(club, action.token, env);

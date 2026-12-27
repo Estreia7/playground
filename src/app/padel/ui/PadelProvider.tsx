@@ -30,6 +30,8 @@ interface PadelCtx {
   photoOf: (id: string) => string | undefined;
   /** Saves a player's photo, or removes it. */
   setPhoto: (playerId: string, image: Blob | null) => Promise<ActResult>;
+  /** The same for the photo of a finished tournament's winners. */
+  setWinnersPhoto: (tournamentId: string, image: Blob | null) => Promise<ActResult>;
   signOut: () => Promise<void>;
 }
 
@@ -120,14 +122,19 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const act = useCallback(
-    (action: Action) =>
-      send("/api/padel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) }),
+    (action: Action) => send("/api/padel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) }),
     [send],
   );
 
   const setPhoto = useCallback(
     (playerId: string, image: Blob | null) =>
       send(`/api/padel/players/${encodeURIComponent(playerId)}/photo`, image ? { method: "POST", body: image } : { method: "DELETE" }),
+    [send],
+  );
+
+  const setWinnersPhoto = useCallback(
+    (tournamentId: string, image: Blob | null) =>
+      send(`/api/padel/tournaments/${encodeURIComponent(tournamentId)}/photo`, image ? { method: "POST", body: image } : { method: "DELETE" }),
     [send],
   );
 
@@ -157,9 +164,10 @@ export function PadelProvider({ children }: { children: React.ReactNode }) {
       nameOf: (id) => names.get(id) ?? "?",
       photoOf: (id) => photos.get(id),
       setPhoto,
+      setWinnersPhoto,
       signOut,
     }),
-    [photos, setPhoto, club, loadError, reload, act, lang, setLang, names, signOut],
+    [photos, setPhoto, setWinnersPhoto, club, loadError, reload, act, lang, setLang, names, signOut],
   );
 
   return (

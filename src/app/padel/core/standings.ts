@@ -158,6 +158,21 @@ export function bestRecord(x: Line, y: Line): number {
   return per(y.won, y) - per(x.won, x) || per(diff(y), y) - per(diff(x), x) || average(y) - average(x);
 }
 
+/** The best place each pair can say it has from its last knockout match. */
+function knockoutPlaces(t: Tournament): Map<string, number> {
+  const best = new Map<string, number>();
+  for (const r of t.rounds) {
+    if (!r.ko) continue;
+    for (const m of r.matches) {
+      const w = winnerOf(m);
+      const place = m.place ?? 1;
+      best.set(teamKey(m.a), w === "b" ? place + r.ko / 2 : place);
+      best.set(teamKey(m.b), w === "a" ? place + r.ko / 2 : place);
+    }
+  }
+  return best;
+}
+
 /** Final order of a tournament that ends in a knockout. Every knockout match
     is for a range of places: the winner keeps the better half, the loser drops
     to the other, so the final gives 1st and 2nd, a third-place match 3rd and
@@ -166,16 +181,10 @@ export function bestRecord(x: Line, y: Line): number {
     and then by their record. The lines carry every match, knockout included. */
 function knockoutOrder(t: Tournament): Line[] {
   const totals = new Map((t.teams ?? []).map((p) => [teamKey(p), emptyLine(teamKey(p), [...p])]));
-  const best = new Map<string, number>();
+  const best = knockoutPlaces(t);
   const bestOf = (k: string) => best.get(k) ?? 999;
   for (const r of t.rounds) {
     for (const m of r.matches) {
-      if (r.ko) {
-        const w = winnerOf(m);
-        const place = m.place ?? 1;
-        best.set(teamKey(m.a), w === "b" ? place + r.ko / 2 : place);
-        best.set(teamKey(m.b), w === "a" ? place + r.ko / 2 : place);
-      }
       if (!isScored(m)) continue;
       const la = totals.get(teamKey(m.a));
       const lb = totals.get(teamKey(m.b));
@@ -200,6 +209,33 @@ function knockoutOrder(t: Tournament): Line[] {
       diff(gl(y)) - diff(gl(x)) ||
       gl(y).pointsFor - gl(x).pointsFor,
   );
+}
+
+export interface Placed {
+  place: number;
+  line: Line;
+}
+
+/** The final table with the place each one takes. Pairs beaten in the same
+    round, with no match between them to settle it, share theirs: two beaten
+    semi-finalists are both 3rd. */
+export function finalPlaces(t: Tournament, nameOf?: (id: string) => string): { placed: Placed[]; byAverage: boolean } {
+  const { lines, byAverage } = standings(t, nameOf);
+  const best = isKnockoutFormat(t.format) ? knockoutPlaces(t) : new Map<string, number>();
+  const placed: Placed[] = [];
+  lines.forEach((line, i) => {
+    const b = best.get(line.key);
+    const level = i > 0 && b !== undefined && b > 1 && b === best.get(lines[i - 1].key);
+    placed.push({ place: level ? placed[i - 1].place : i + 1, line });
+  });
+  return { placed, byAverage };
+}
+
+/** Who won a finished tournament: a player or a pair. Null while it is being
+    played, or if it was closed without a single result. */
+export function winnersOf(t: Tournament): string[] | null {
+  if (t.status !== "finished" || !hasScores(t)) return null;
+  return standings(t).lines[0]?.ids ?? null;
 }
 
 /** Rounds whose every match has a score. */

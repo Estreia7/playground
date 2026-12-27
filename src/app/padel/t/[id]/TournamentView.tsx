@@ -4,18 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { errorText, usePadel } from "../../ui/PadelProvider";
 import { Loading, Page, TopBar, useWide } from "../../ui/parts";
-import { IconLive, IconShare, IconTrophy } from "../../ui/art";
+import { IconLive, IconShare } from "../../ui/art";
 import { SharePanel } from "../../share/SharePanel";
 import { DrawReveal } from "../../c/DrawReveal";
 import { hasSeen, markSeen, organiserKey } from "../../c/seen.ts";
 import { LiveSheet } from "../../live/LiveSheet";
-import { average, diff, groupTable, isScored, progress, roundComplete, standings } from "../../core/standings.ts";
+import { average, diff, groupTable, isScored, progress, roundComplete, standings, winnersOf } from "../../core/standings.ts";
 import { nextKnockout } from "../../core/groups.ts";
 import { RulesFold } from "../../ui/Rules";
 import { isKnockoutFormat, type Match, type Round, type Tournament } from "../../core/types.ts";
 import { groupName, koKey, matchTitle, roundTitle } from "../../ui/stage.ts";
 import { ScoreSheet } from "./ScoreSheet";
 import { Confirmations } from "./Confirmations";
+import { Winners } from "./Winners";
 import { PairsBar } from "./PairsBar";
 import { ReplaceSheet } from "./ReplaceSheet";
 import { PendingView } from "./PendingView";
@@ -121,10 +122,19 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
     else setError(errorText(t, r.error));
   }
 
-  const champion = finished ? standings(x, nameOf).lines[0] : null;
+  const winners = winnersOf(x);
+  // The winners are at the top, wherever the button was.
+  const finish = () =>
+    run({ type: "finish", tournamentId: x.id }, () => {
+      setTab("table");
+      window.scrollTo({ top: 0 });
+    });
   const totalRounds = x.format === "mexicano" || isKnockoutFormat(x.format) ? Math.max(x.plannedRounds, x.rounds.length) : x.rounds.length;
-  const table =
-    isKnockoutFormat(x.format) ? <GroupsStandings tournament={x} nameOf={nameOf} organiser /> : <StandingsTable tournament={x} nameOf={nameOf} />;
+  const table = isKnockoutFormat(x.format) ? (
+    <GroupsStandings tournament={x} nameOf={nameOf} organiser />
+  ) : (
+    <StandingsTable tournament={x} nameOf={nameOf} />
+  );
   const following = x.rounds.find((r) => r.n === round.n + 1);
 
   return (
@@ -212,15 +222,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
         </div>
 
         <Page nav={false}>
-          {champion && (
-            <div className="mb-4 rounded-2xl border border-pd-accent/40 bg-pd-accent/10 p-4 text-center">
-              <p className="text-sm uppercase tracking-wider text-pd-accent">{t(champion.ids.length > 1 ? "t.champions" : "t.champion")}</p>
-              <p className="mt-1 flex items-center justify-center gap-2 text-2xl font-bold text-pd-accent">
-                <IconTrophy size={26} className="shrink-0" />
-                <span className="min-w-0 truncate">{champion.ids.map(nameOf).join(" / ")}</span>
-              </p>
-            </div>
-          )}
+          {winners && <Winners tournament={x} ids={winners} />}
 
           {/* On a computer the games and the table sit side by side. */}
           <div className="lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-8">
@@ -279,7 +281,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
                 {readyToFinish && (
                   <button
                     disabled={busy}
-                    onClick={() => run({ type: "finish", tournamentId: x.id }, () => setTab("table"))}
+                    onClick={finish}
                     className="min-h-14 w-full rounded-2xl bg-pd-ink text-lg font-bold text-pd-on-ink active:bg-pd-ink-press disabled:opacity-50"
                   >
                     🏁 {t("t.finish")}
@@ -326,7 +328,7 @@ function Loaded({ tournament: x }: { tournament: Tournament }) {
                         onClick={() => {
                           const missing = p.total - p.scored;
                           if (missing === 0 || window.confirm(t("t.confirmFinishEarly", { n: missing }))) {
-                            run({ type: "finish", tournamentId: x.id }, () => setTab("table"));
+                            finish();
                           }
                         }}
                         className="min-h-12 flex-1 rounded-xl border border-pd-line font-semibold text-pd-ink2"

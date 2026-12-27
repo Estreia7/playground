@@ -6,24 +6,28 @@ import { Sheet } from "../ui/Sheet";
 import { ImageViewer } from "./ImageViewer";
 import { IconCopy, IconDownload, IconShare } from "../ui/art";
 import { longDate } from "../core/when.ts";
+import { finalPlaces, winnersOf } from "../core/standings.ts";
 import { venueName, type Tournament } from "../core/types.ts";
 
-/* A poster for the group chat: who has confirmed, or the pairs. It is ready to copy into the group chat, and the
+/* A picture for the group chat: who has confirmed, the pairs, or how it ended
+   (the winners' poster, and the whole tournament on one A4). It is ready to copy into the group chat, and the
    same list as plain text. The picture is fetched when the sheet opens, and
    again if someone confirms meanwhile, so a tap on "Copy" is instant. */
 
-export function PosterSheet({
-  tournament: x,
-  kind = "confirmed",
-  onClose,
-}: {
-  tournament: Tournament;
-  kind?: "confirmed" | "pairs";
-  onClose: () => void;
-}) {
+type Kind = "confirmed" | "pairs" | "poster" | "final";
+
+const FILES: Record<Kind, string> = {
+  confirmed: "padel-confirmados.png",
+  pairs: "padel-duplas.png",
+  poster: "padel-vencedores.png",
+  final: "padel-final.png",
+};
+
+export function PosterSheet({ tournament: x, kind = "confirmed", onClose }: { tournament: Tournament; kind?: Kind; onClose: () => void }) {
   const pairs = kind === "pairs";
-  const name = pairs ? "padel-duplas.png" : "padel-confirmados.png";
-  const { t, lang, nameOf } = usePadel();
+  const over = kind === "poster" || kind === "final";
+  const name = FILES[kind];
+  const { t, lang, nameOf, photoOf } = usePadel();
   const [image, setImage] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
@@ -32,25 +36,32 @@ export function PosterSheet({
   const said = x.playerIds.map((id) => ({ id, yes: !!x.invites?.[id]?.acceptedAt }));
   const yes = said.filter((p) => p.yes).length;
   // Anything the poster shows; a change fetches it again.
-  const version = JSON.stringify([x.name, x.date, x.time, x.venue, pairs ? x.teams : said]);
+  const version = JSON.stringify([
+    x.name,
+    x.date,
+    x.time,
+    x.venue,
+    over ? [x.winnersPhoto, x.rounds, x.playerIds.map((id) => [nameOf(id), photoOf(id)])] : pairs ? x.teams : said,
+  ]);
+  const url = over ? `/api/padel/winners/${x.id}?kind=${kind}&lang=${lang}` : `/api/padel/${pairs ? "pairs" : "poster"}/${x.id}?lang=${lang}`;
 
   useEffect(() => {
     const ctl = new AbortController();
-    let url = "";
+    let blobUrl = "";
     setFailed(false);
-    fetch(`/api/padel/${pairs ? "pairs" : "poster"}/${x.id}?lang=${lang}`, { cache: "no-store", signal: ctl.signal })
+    fetch(url, { cache: "no-store", signal: ctl.signal })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
       .then((blob) => {
         if (ctl.signal.aborted) return;
-        url = URL.createObjectURL(blob);
-        setImage({ url, blob });
+        blobUrl = URL.createObjectURL(blob);
+        setImage({ url: blobUrl, blob });
       })
       .catch(() => !ctl.signal.aborted && setFailed(true));
     return () => {
       ctl.abort();
-      if (url) URL.revokeObjectURL(url);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [x.id, lang, version, pairs]);
+  }, [url, version]);
 
   const file = image && new File([image.blob], name, { type: "image/png" });
   const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
@@ -82,13 +93,15 @@ export function PosterSheet({
     const when = [x.date && longDate(x.date, lang), x.time, venueName(x.venue)].filter(Boolean).join(", ");
     const lines = [...said].sort((a, b) => Number(b.yes) - Number(a.yes)).map((p) => `${p.yes ? "✅" : "⏳"} ${nameOf(p.id)}`);
     const together = (x.teams ?? []).map((p, i) => `${i + 1}. ${p.map(nameOf).join(" + ")}`);
-    const text = [`*${x.name}*`, when, "", ...(pairs ? [`${t("pairs.title")}:`, ...together] : [])];
+    const medal = (place: number) => ["🥇", "🥈", "🥉"][place - 1] ?? `${place}.`;
+    const ended = over ? finalPlaces(x, nameOf).placed.map((p) => `${medal(p.place)} ${p.line.ids.map(nameOf).join(" + ")}`) : [];
+    const text = [`*${x.name}*`, when, "", ...(over ? ended : pairs ? [`${t("pairs.title")}:`, ...together] : [])];
     const answers = [
       `${t("poster.count", { n: yes, total: said.length })} ${t(yes === 1 ? "poster.countLabelOne" : "poster.countLabel")}:`,
       ...lines,
     ];
     try {
-      await navigator.clipboard.writeText((pairs ? text : [...text, ...answers]).filter((l, i) => l || i === 2).join("\n"));
+      await navigator.clipboard.writeText((pairs || over ? text : [...text, ...answers]).filter((l, i) => l || i === 2).join("\n"));
       setNotice(t("poster.textCopied"));
     } catch {
       setNotice(t("err.server"));
@@ -104,13 +117,18 @@ export function PosterSheet({
     }
   }
 
-  const title = t(pairs ? "pairs.title" : "poster.title");
-  const alt = pairs ? t("pairs.alt", { n: x.teams?.length ?? 0 }) : t("poster.alt", { n: yes, total: said.length });
+  const title = t(over ? `win.${kind}` : pairs ? "pairs.title" : "poster.title");
+  const hint = over ? t(`win.${kind}Hint`) + (x.winnersPhoto ? "" : " " + t("win.noPhoto")) : t(pairs ? "pairs.hint" : "poster.hint");
+  const alt = over
+    ? `${title}: ${(winnersOf(x) ?? []).map(nameOf).join(", ")}`
+    : pairs
+      ? t("pairs.alt", { n: x.teams?.length ?? 0 })
+      : t("poster.alt", { n: yes, total: said.length });
   const secondary =
     "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-pd-line bg-pd-card px-3 text-sm font-semibold text-pd-ink active:bg-pd-sunken disabled:opacity-50";
   return (
     <Sheet title={title} onClose={onClose}>
-      <p className="text-sm leading-snug text-pd-muted">{t(pairs ? "pairs.hint" : "poster.hint")}</p>
+      <p className="text-sm leading-snug text-pd-muted">{hint}</p>
       <div className="my-4 flex h-[min(52dvh,32rem)] items-center justify-center rounded-2xl bg-pd-sunken p-3">
         {image ? (
           <button

@@ -63,10 +63,10 @@ export function loadAssets(): Promise<Assets> {
 }
 
 /** A player's photo in a format the image renderer reads. */
-export async function face(id: string | undefined): Promise<string | null> {
+export async function face(id: string | undefined, size = 160): Promise<string | null> {
   const webp = id ? await readPhoto(id) : null;
   if (!webp) return null;
-  const png = await sharp(webp).resize(160, 160).png().toBuffer();
+  const png = await sharp(webp).resize(size, size).png().toBuffer();
   return "data:image/png;base64," + png.toString("base64");
 }
 

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { usePadel } from "../ui/PadelProvider";
 import { LangToggle, Section, useWide } from "../ui/parts";
 import { IconCheck, IconClock, LogoTile } from "../ui/art";
+import { WinnersCard } from "../ui/WinnersCard";
+import { winnersOf } from "../core/standings.ts";
 import { GroupsStandings, StandingsTable } from "../ui/StandingsTables";
 import { ChangeAlert, ChangeLog } from "./Changes";
 import { Fold, Folds } from "./Fold";
@@ -166,6 +168,7 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
     );
   };
   const grid = "grid grid-cols-2 gap-px bg-pd-line";
+  const winners = winnersOf(x);
   const straight = x.format === "knockout";
   const koDrawn = x.rounds.some((r) => r.ko);
   const all = x.rounds.flatMap((r) => r.matches);
@@ -216,6 +219,7 @@ function Invite({ snap, token, onSnap }: { snap: Ok; token: string; onSnap: (s: 
           <div className="min-w-0">
             {drawn ? (
               <>
+                {winners && <WinnersCard names={winners.map(name)} photo={x.winnersPhoto} className="mb-6" />}
                 <Standing snap={snap} />
                 {x.status === "active" && <NextMatch snap={snap} />}
                 <MyGames snap={snap} />

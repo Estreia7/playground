@@ -1,4 +1,5 @@
 import { applyAction, readClub } from "./store";
+import { deleteTournament } from "./photos.ts";
 import { requireOrganiser, unauthorized } from "./auth.ts";
 import type { Action } from "../../padel/core/actions.ts";
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "badRequest" }, { status: 400 });
   }
   try {
-    const result = await applyAction(action);
+    const result = await (action?.type === "deleteTournament" ? deleteTournament(action) : applyAction(action));
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     return Response.json({ club: result.club, id: result.id });
   } catch (err: unknown) {

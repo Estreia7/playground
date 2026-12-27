@@ -19,6 +19,7 @@ import {
   isScored,
   progress,
   standings,
+  winnersOf,
 } from "../core/standings.ts";
 import {
   bracket,
@@ -268,11 +269,7 @@ function Board({
   const lead = useMemo(() => leaders(x), [x]);
   const p = progress(x);
   const winners =
-    x.status === "finished"
-      ? (champions(x) ??
-        (standings(x).lines[0]?.ids as string[] | undefined) ??
-        null)
-      : champions(x);
+    x.status === "finished" ? winnersOf(x) : champions(x);
 
   const freshMatch = useMemo(() => {
     for (const r of x.rounds)
@@ -280,7 +277,14 @@ function Board({
     return null;
   }, [x, freshSet]);
 
-  const court = <OnCourt x={x} nameOf={nameOf} fresh={freshSet} />;
+  // Once it is over nothing is on court: on the TV the winners' photo takes
+  // that place, and the rules make way for it.
+  const portrait = fit && winners && x.winnersPhoto && (
+    <WinnersPanel ids={winners} nameOf={nameOf} photo={x.winnersPhoto} />
+  );
+  const court = portrait || (
+    <OnCourt x={x} nameOf={nameOf} fresh={freshSet} />
+  );
   const highlights = <Highlights x={x} lead={lead} nameOf={nameOf} />;
   // On the TV, highlights take whatever height is left and shed detail to fit it.
   const fitHighlights = (
@@ -421,11 +425,14 @@ function Board({
             <div className="grid h-full grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] gap-[1.4em]">
               <Column>{table}</Column>
               <Column>
+                {portrait}
                 {fitHighlights}
               </Column>
             </div>
           ),
         },
+      );
+      if (!portrait) pages.push(
         {
           key: "court",
           label: t("live.now"),
@@ -465,10 +472,16 @@ function Board({
           nameOf={nameOf}
         />
       )}
-      {winners && <ChampionBanner ids={winners} nameOf={nameOf} />}
+      {winners && !portrait && (
+        <ChampionBanner
+          ids={winners}
+          nameOf={nameOf}
+          photo={x.winnersPhoto}
+        />
+      )}
       {fit ? (
         <>
-          <RulesStrip x={x} />
+          {!portrait && <RulesStrip x={x} />}
           <Pages pages={pages} />
           <Recent x={x} nameOf={nameOf} fit />
         </>
@@ -815,8 +828,42 @@ function Toast({ m, r, nameOf }: { m: Match; r: Round; nameOf: NameOf }) {
   );
 }
 
-function ChampionBanner({ ids, nameOf }: { ids: string[]; nameOf: NameOf }) {
+function ChampionBanner({
+  ids,
+  nameOf,
+  photo,
+}: {
+  ids: string[];
+  nameOf: NameOf;
+  photo?: string;
+}) {
   const { t } = usePadel();
+  if (photo) {
+    return (
+      <div className="relative mx-4 mt-4 overflow-hidden rounded-2xl bg-[var(--pd-ball)] text-[var(--pd-navy)]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- already the right size, from our own store */}
+        <img
+          src={`/api/padel/photo/${photo}`}
+          alt=""
+          className="aspect-square w-full object-cover"
+        />
+        <div className="min-w-0 px-4 py-3">
+          <p className="lv-num flex items-center gap-[0.5em] text-base font-bold">
+            <IconTrophy size={24} className="shrink-0" />
+            {t(ids.length > 1 ? "win.champions" : "win.first")}
+          </p>
+          {ids.map((id) => (
+            <p
+              key={id}
+              className="lv-num break-words text-3xl font-bold uppercase leading-tight"
+            >
+              {nameOf(id)}
+            </p>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="relative mx-4 mt-4 flex items-center justify-center gap-[1em] rounded-2xl bg-[var(--pd-ball)] px-[1.4em] py-[0.8em] text-[var(--pd-navy)] lg:mx-[1.8em] lg:mt-[1em]">
       <IconTrophy size={34} className="shrink-0" />
@@ -827,6 +874,42 @@ function ChampionBanner({ ids, nameOf }: { ids: string[]; nameOf: NameOf }) {
         {ids.map(nameOf).join(" / ")}
       </p>
     </div>
+  );
+}
+
+function WinnersPanel({
+  ids,
+  nameOf,
+  photo,
+}: {
+  ids: string[];
+  nameOf: NameOf;
+  photo: string;
+}) {
+  const { t } = usePadel();
+  return (
+    <section className="relative aspect-[5/4] max-h-[72%] w-full shrink-0 overflow-hidden rounded-2xl bg-[#061241] text-white">
+      {/* eslint-disable-next-line @next/next/no-img-element -- already the right size, from our own store */}
+      <img
+        src={`/api/padel/photo/${photo}`}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover object-[50%_30%]"
+      />
+      <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,rgba(6,18,65,0)_0%,rgba(6,18,65,0.82)_45%,rgba(6,18,65,0.95)_100%)] px-[1.1em] pb-[0.8em] pt-[3em]">
+        <h2 className="lv-num flex items-center gap-[0.5em] text-[1.1em] font-bold">
+          <IconTrophy size={22} className="shrink-0" />
+          {t(ids.length > 1 ? "win.champions" : "win.first")}
+        </h2>
+        {ids.map((id) => (
+          <p
+            key={id}
+            className="lv-num truncate text-[1.9em] font-bold uppercase leading-[1.15]"
+          >
+            {nameOf(id)}
+          </p>
+        ))}
+      </div>
+    </section>
   );
 }
 

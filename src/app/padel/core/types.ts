@@ -166,6 +166,9 @@ export interface Tournament {
   live?: { code: string; on: boolean };
   createdAt: string;
   finishedAt?: string;
+  /** A square photo of the winners, taken once it is over. Kept if the
+      tournament is opened again, shown only while it is finished. */
+  winnersPhoto?: string;
 }
 
 /** Whether the last player to confirm sets off the draw. */
